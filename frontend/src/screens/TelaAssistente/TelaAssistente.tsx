@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, Image } from 'react-native';
 import { ArrowLeft, History, Plus, Send } from 'lucide-react-native';
 
 import type { ChatSource, Conversation } from '../../api/reali';
@@ -83,10 +83,30 @@ function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
     return (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <Header name="RealInova" containerStyle={styles.header} titleStyle={styles.headerTitle}
-                left={<HeaderAction icon={ArrowLeft} label="Voltar" onPress={onVoltar} />}
-                right={<View style={styles.headerActions}>
-                    <HeaderAction icon={History} label="Conversas anteriores" onPress={onHistory} disabled={chat.sending} />
-                    <HeaderAction icon={Plus} label="Nova conversa" onPress={onNewChat} disabled={chat.sending} />
+                titleContent={
+                    <Image
+                        source={require("../../assets/reallnova.png")}
+                        style={styles.chatbotLogo}
+                        resizeMode="contain"
+                        accessibilityLabel="RealInova"
+                    />
+                }
+                left={<HeaderAction
+                    icon={ArrowLeft}
+                    label="Voltar"
+                    onPress={onVoltar} />}
+                    right={<View style={styles.headerActions}>
+                    <HeaderAction
+                        icon={History}
+                        label="Conversas anteriores"
+                        onPress={onHistory}
+                        disabled={chat.sending}
+                    />
+                    <HeaderAction
+                        icon={Plus}
+                        label="Nova conversa"
+                        onPress={onNewChat}
+                        disabled={chat.sending} />
                 </View>}
             />
 

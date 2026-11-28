@@ -11,10 +11,10 @@ export const styles = StyleSheet.create({
 
     header: {
         minHeight: 60,
-        paddingHorizontal: 12,
+        paddingHorizontal: 16,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'flex-start',
+        justifyContent: 'space-between',
         backgroundColor: colors.azulGestao,
     },
 
@@ -39,6 +39,8 @@ export const styles = StyleSheet.create({
 
     headerActions: {
         flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
     },
 
     hidden: {
@@ -156,5 +158,10 @@ export const styles = StyleSheet.create({
         textAlign: 'center',
         color: '#64736A',
         fontSize: 10,
+    },
+
+    chatbotLogo: {
+        width: 40,
+        height: 40,
     },
 });
