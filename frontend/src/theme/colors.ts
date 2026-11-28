@@ -4,7 +4,7 @@ export const colors = {
   secondaryDark: "#244A40",
   azulGestao: '#102B53',
 
-  background: "#F6FAF2",
+  background: "#ffffff",
   surface: "#B9D1AC",
   surfaceMedium: "#C5D8B8",
   surfaceLight: "#E7F2D9",

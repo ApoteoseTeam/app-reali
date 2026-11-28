@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Undo2, Settings, Pencil, CircleUser, Phone, MapPin, Building2, Lock, type LucideIcon } from 'lucide-react-native';
 import { Button } from '../../components/Button/Button';
 import { IconButton } from '../../components/IconButton/IconButton';
-import { Header } from '../../components/header/header';
+import { Header } from '../../components/Header/header';
 import { colors } from '../../theme/colors';
 import { api, useSession } from '../../session/provider';
 import { roleNames } from '../../api/reali';
@@ -123,7 +123,7 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
     <ScrollView style={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.topProfile}>
         <View style={styles.topBackground} />
-        
+
         <Header
           name="MEU PERFIL"
           containerStyle={styles.top}
@@ -142,9 +142,9 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
         />
 
         <View style={styles.avatarArea}>
-          
+
           <View style={styles.avatarBorder}>
-            <Image 
+            <Image
               source={photo ? { uri: 'data:image/jpeg;base64,' + photo } : require('../../assets/foto-de-perfil.jpg')}
               style={styles.avatar} />
 
@@ -215,7 +215,8 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
             <Button label="Cancelar" disabled={busy} onPress={() => openEditor(null)} />
           </View>
         )}
-        {(busy || message) && <Text accessibilityLiveRegion="polite">{busy ? 'Processando…' : message}</Text>}
+        {(busy || message) ? (<Text accessibilityLiveRegion="polite">{busy ? 'Processando…' : message} </Text>
+        ) : null}
         <Button
           label="Sair da conta"
           style={styles.exitButton}

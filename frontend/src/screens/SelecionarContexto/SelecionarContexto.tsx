@@ -4,7 +4,7 @@ import { Check } from 'lucide-react-native';
 
 import type { School } from '../../api/reali';
 import { Button } from '../../components/Button/Button';
-import { Header } from '../../components/header/header';
+import { Header } from '../../components/Header/header';
 import { api, useSession } from '../../session/provider';
 import { colors } from '../../theme/colors';
 import { styles } from './styles';
@@ -95,7 +95,7 @@ export default function SelecionarContexto({ onCancel, onComplete }: Props) {
 
   return (
     <View style={styles.screen}>
-      <Header name="Organização e escola" right={null} titleStyle={styles.headerTitle} />
+      <Header name="Organização e escola" right={null} titleStyle={styles.headerTitle}  containerStyle={styles.header}  />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {!!organizations.length && (
           <View style={styles.section} accessibilityRole="radiogroup" accessibilityLabel="Organização">
