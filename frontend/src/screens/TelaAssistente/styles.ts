@@ -161,7 +161,7 @@ export const styles = StyleSheet.create({
     },
 
     chatbotLogo: {
-        width: 40,
-        height: 40,
+        width: 46,
+        height: 46,
     },
 });

@@ -85,7 +85,7 @@ function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
             <Header name="RealInova" containerStyle={styles.header} titleStyle={styles.headerTitle}
                 titleContent={
                     <Image
-                        source={require("../../assets/reallnova.png")}
+                        source={require("../../assets/reallnova_att.png")}
                         style={styles.chatbotLogo}
                         resizeMode="contain"
                         accessibilityLabel="RealInova"
