@@ -6,14 +6,14 @@ import { Button } from '../../components/Button/Button'
 export default function TelaInicial({ onEntrar }: { onEntrar?: () => void } = {}) {
     return (
         <View style={styles.container}>
-            {/* 1. Decoração azul do topo esquerdo */}
+            
             <Image
-                // source={require('')}
+                source={require('../../assets/elemento_azul.svg')}
                 style={styles.topBlob}
                 resizeMode="contain"
             />
 
-        {/*    <Image source={require('../../assets/footergreen.png')} style={styles.bottomWave} resizeMode="stretch"/> */}
+        <Image source={require('../../assets/elemento_verde_azul.svg')} style={styles.bottomWave} resizeMode="stretch"/> 
 
             <View style={styles.content}>
                 <View style={styles.headerGroup}>
@@ -32,7 +32,7 @@ export default function TelaInicial({ onEntrar }: { onEntrar?: () => void } = {}
             </View>
 
             <Image
-               // source={require('../../assets/prato-de-comida-2.png')}
+                //source={require('../../assets/prato-de-comida-2.png')}
                 style={styles.foodImage}
                 resizeMode="contain"
             />
