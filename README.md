@@ -158,6 +158,7 @@ Com os dois serviços ativos, abra o Swagger, carregue o frontend e entre com um
 - [Integração de dispositivos e contagens](backend/docs/VISION_INTEGRATION.md)
 - [Indicadores e relatórios](backend/docs/REPORTING_API.md)
 - [Configuração de provedores do RealInova](backend/docs/REALINOVA_PROVIDERS.md)
+- [RealInova offline e build para Android](frontend/REALINOVA_OFFLINE.md)
 
 ## Contribuir
 

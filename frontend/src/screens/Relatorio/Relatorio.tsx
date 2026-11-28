@@ -38,7 +38,7 @@ export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapio
     ];
 
     const [modo, setModo] = useState('Mensal');
-    const { workspace, can } = useSession();
+    const { workspace, can, offline } = useSession();
     const canReport = can('analytics_reports');
     const canDaily = can('meal_history');
     const mensal = !canDaily || modo === 'Mensal';
@@ -88,7 +88,7 @@ export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapio
     const textoComparacao = `a previsão de atendimento ${(variacao ?? 0) > 0 ? 'aumentou' : 'caiu'} ${percentual}%.`;
     const totalPlanejado = meal?.item.total_forecast_plates;
     const periodoPdf = mensal ? month.label : diaRefeicao;
-    const podeExportar = canReport && Boolean(scope && school && (mensal || meal));
+    const podeExportar = !offline && canReport && Boolean(scope && school && (mensal || meal));
 
     useEffect(() => () => {
         exportacao.current?.abort();
@@ -295,6 +295,7 @@ export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapio
                     </View>
                 )}
             </ScrollView>
+            {offline && <Text style={styles.info}>Conecte-se para gerar ou compartilhar um novo PDF.</Text>}
             <View style={styles.actions}>
                 <Button
                     label="Compartilhar"

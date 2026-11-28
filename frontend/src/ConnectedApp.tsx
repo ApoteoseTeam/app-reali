@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Alert, Modal } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Modal, StyleSheet, Text, View } from 'react-native';
 import { api, SessionProvider, useSession } from './session/provider';
 import { mealTypes } from './api/reali';
+import { AISettingsProvider } from './ai/AISettings';
+import { modelStorage } from './ai/modelStorage';
+import { prepareOfflineData } from './offline/sync';
+import { colors } from './theme/colors';
 import { useRemote } from './hooks/useRemote';
 import { dateLabel, localDate, weekDays } from './services/dates';
 import TelaInicial from './screens/TelaInicial/TelaInicial';
@@ -14,17 +18,21 @@ import Cardapio from './screens/CardapioCozinha/CardapioCozinha';
 import Relatorio from './screens/Relatorio/Relatorio';
 import TelaAssistente from './screens/TelaAssistente/TelaAssistente';
 import Historico from './screens/Historico/Historico';
+import ConfiguracoesIA from './screens/ConfiguracoesIA/ConfiguracoesIA';
 import SelecionarContexto from './screens/SelecionarContexto/SelecionarContexto';
 
-type Screen = 'home' | 'perfil' | 'cardapio' | 'relatorio' | 'historico' | 'assistente';
+type Screen = 'home' | 'perfil' | 'cardapio' | 'relatorio' | 'historico' | 'assistente' | 'configuracoesIA';
 
 function SignedIn() {
   const [requestedScreen, setScreen] = useState<Screen>('home');
   const [showContext, setShowContext] = useState(false);
-  const { me, workspace, selecting, can } = useSession();
+  const [settingsBack, setSettingsBack] = useState<Screen>('perfil');
+  const [prepared, setPrepared] = useState<{ verifiedAt: number; complete: boolean }>();
+  const { me, workspace, selecting, offline, verifiedAt, can } = useSession();
   const allowed: Record<Screen, boolean> = {
     home: true,
     perfil: true,
+    configuracoesIA: true,
     cardapio: can('meal_history'),
     historico: can('meal_history'),
     relatorio: can('analytics_reports'),
@@ -47,10 +55,22 @@ function SignedIn() {
     () => api.mealMetrics(scope!, { school: school?.id, start_date: days[0], end_date: end }, signal),
     { scope, signal }), Boolean(scope && school && screen === 'cardapio'));
   const error = dashboard.error?.message ?? menu.error?.message;
+  const workspaceRef = useRef(workspace);
+
+  useEffect(() => { workspaceRef.current = workspace; }, [workspace]);
+  useEffect(() => {
+    const current = workspaceRef.current;
+    if (offline || !current?.storagePrefix) return;
+    const controller = new AbortController();
+    void prepareOfflineData(current, controller.signal).catch(() => false).then(complete => {
+      if (!controller.signal.aborted) setPrepared({verifiedAt,complete});
+    });
+    return () => controller.abort();
+  }, [offline, verifiedAt, workspace?.key]);
 
   useEffect(() => {
-    if (error) Alert.alert('Não foi possível carregar os dados', error);
-  }, [error]);
+    if (error && !offline) Alert.alert('Não foi possível carregar os dados', error);
+  }, [error, offline]);
 
   const home = () => setScreen('home');
   const profile = () => setScreen('perfil');
@@ -58,15 +78,26 @@ function SignedIn() {
   const report = open('relatorio');
   const history = open('historico');
   const assistant = open('assistente');
+  const openSettings = (from: Screen) => {
+    setSettingsBack(from);
+    setScreen('configuracoesIA');
+  };
 
+  if (screen === 'configuracoesIA') {
+    return <ConfiguracoesIA onBack={() => setScreen(settingsBack)} />;
+  }
   if (screen === 'assistente') {
-    return <TelaAssistente onVoltar={home} />;
+    return <TelaAssistente onVoltar={home} onSettings={() => openSettings('assistente')} />;
   }
   if (screen === 'perfil') {
     const closeContext = () => { if (!selecting) setShowContext(false); };
+    const preparation = offline ? 'Consultando dados salvos' : !workspace?.storagePrefix ? undefined
+      : prepared?.verifiedAt !== verifiedAt ? 'Preparando dados para uso offline…'
+      : prepared.complete ? 'Dados do período atual preparados para uso offline' : 'Alguns dados ainda estão indisponíveis offline';
     return <>
-      <PerfilUsuario onVoltar={home} onSelecionarContexto={() => setShowContext(true)} />
-      {showContext && <Modal visible animationType="slide" onRequestClose={closeContext}>
+      <PerfilUsuario onVoltar={home} onSelecionarContexto={offline ? undefined : () => setShowContext(true)}
+        onConfiguracoesIA={() => openSettings('perfil')} statusOffline={preparation} />
+      {!offline && showContext && <Modal visible animationType="slide" onRequestClose={closeContext}>
         <SelecionarContexto onCancel={closeContext} onComplete={() => setShowContext(false)} />
       </Modal>}
     </>;
@@ -84,8 +115,11 @@ function SignedIn() {
       }),
       onInicioPress: home,
     };
-    return kitchenLayout && !report ? <Cardapio {...menuProps} onPerfilPress={profile} onHistoricoPress={history} />
-      : <CardapioGestao {...menuProps} onRelatoriosPress={report} onHistoricoPress={history} />;
+    return <View style={offlineStyles.screen}>
+      {offline && menu.error && <Text style={offlineStyles.banner}>{menu.error.message}</Text>}
+      {kitchenLayout && !report ? <Cardapio {...menuProps} onPerfilPress={profile} onHistoricoPress={history} />
+        : <CardapioGestao {...menuProps} onRelatoriosPress={report} onHistoricoPress={history} />}
+    </View>;
   }
   if (screen === 'historico') {
     return <Historico onInicioPress={home} onRelatoriosPress={report} onCardapioPress={cardapio} />;
@@ -112,12 +146,13 @@ function SignedIn() {
       refeicao: meal ? mealTypes[meal.meal_type] : 'Sem refeição registrada',
       cardapio: showForecast ? (meal?.total_forecast_plates == null ? 'Previsão indisponível' : `Previsão: ${meal.total_forecast_plates} pratos`) : undefined,
       consumo: meal?.total_served_plates == null ? 'Sem contagem' : `${meal.total_served_plates} pratos servidos`,
-      aviso: data?.calculated_at ? `Atualizado em ${new Date(data.calculated_at).toLocaleString('pt-BR')}` : 'Sem atualização registrada.',
+      aviso: offline && dashboard.error ? dashboard.error.message
+        : data?.calculated_at ? `Atualizado em ${new Date(data.calculated_at).toLocaleString('pt-BR')}` : 'Sem atualização registrada.',
     }} />;
 }
 
 function SessionScreen() {
-  const { status, me, workspace, error } = useSession();
+  const { status, me, workspace, error, offline } = useSession();
   const hasSchool = Boolean(workspace?.school);
 
   useEffect(() => {
@@ -126,20 +161,36 @@ function SessionScreen() {
 
   if (status === 'AUTHENTICATED') {
     if (!workspace?.school) return <SelecionarContexto key={me?.user.id} />;
-    return <SignedIn key={workspace.key} />;
+    return <View style={offlineStyles.screen}>
+      {offline && <Text accessibilityLiveRegion="polite" style={offlineStyles.banner}>Modo offline · Dados salvos no aparelho</Text>}
+      <SignedIn key={workspace.key} />
+    </View>;
   }
   return <SignedOut sessionExpired={status === 'SESSION_EXPIRED'} />;
 }
 
 function SignedOut({ sessionExpired }: { sessionExpired: boolean }) {
   const [showLogin, setShowLogin] = useState(false);
-  if (showLogin || sessionExpired) return <Login />;
-  return <TelaInicial onEntrar={() => setShowLogin(true)} />;
+  const [aiScreen, setAIScreen] = useState<'settings' | 'chat' | null>(null);
+  const openSettings = modelStorage.supported ? () => setAIScreen('settings') : undefined;
+  if (aiScreen === 'settings') {
+    return <ConfiguracoesIA onBack={() => setAIScreen(null)} onLocalChat={() => setAIScreen('chat')} />;
+  }
+  if (aiScreen === 'chat') {
+    return <TelaAssistente localOnly onVoltar={() => setAIScreen('settings')} onSettings={() => setAIScreen('settings')} />;
+  }
+  if (showLogin || sessionExpired) return <Login onConfiguracoesIA={openSettings} />;
+  return <TelaInicial onEntrar={() => setShowLogin(true)} onConfiguracoesIA={openSettings} />;
 }
 
 export default function App() {
-  return <SessionProvider><SessionScreen /></SessionProvider>;
+  return <AISettingsProvider><SessionProvider><SessionScreen /></SessionProvider></AISettingsProvider>;
 }
+
+const offlineStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  banner: { backgroundColor: colors.surfaceLight, color: colors.primary, padding: 8, textAlign: 'center' },
+});
 
 
 

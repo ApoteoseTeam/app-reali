@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { ArrowLeft, History, Plus, Send } from 'lucide-react-native';
+import { ArrowLeft, History, Plus, Send, Settings, Square } from 'lucide-react-native';
 
 import type { ChatSource, Conversation } from '../../api/reali';
+import { useAISettings } from '../../ai/AISettings';
+import { localModel } from '../../ai/model';
 import { Button } from '../../components/Button/Button';
 import { ChatMessage } from '../../components/ChatMessage/ChatMessage';
 import { Header } from '../../components/header/header';
 import { IconButton } from '../../components/IconButton/IconButton';
 import { Input } from '../../components/Input/Input';
-import { useRealInova } from '../../hooks/useRealInova';
+import { useHybridChat } from '../../hooks/useHybridChat';
 import { dateLabel } from '../../services/dates';
 import { api, useSession } from '../../session/provider';
 import { colors } from '../../theme/colors';
@@ -19,6 +21,7 @@ const perguntasRapidas = [
     'Quantos pratos foram servidos ontem?',
     'Quantos pratos foram previstos hoje?',
 ];
+const perguntasLocais = ['Como planejar as porções da merenda?', 'O que é uma previsão de refeições?'];
 
 const fontes: Record<string, string> = {
     STUDENT_COUNTS: 'Contagem de entradas',
@@ -40,8 +43,10 @@ function sourceLabel({ ref, type, period }: ChatSource) {
     return `[${ref}] ${label} · ${start === end ? start : `${start} a ${end}`}${comparison}`;
 }
 
-type Props = { onVoltar: () => void };
-export default function TelaAssistente({ onVoltar }: Props) {
+type Props = { onVoltar: () => void; onSettings?: () => void; localOnly?: boolean };
+export default function TelaAssistente({ onVoltar, onSettings, localOnly }: Props) {
+    const { mode } = useAISettings();
+    const { offline } = useSession();
     const [showHistory, setShowHistory] = useState(false);
     const [conversation, setConversation] = useState<Conversation>();
     const [session, setSession] = useState(0);
@@ -52,27 +57,29 @@ export default function TelaAssistente({ onVoltar }: Props) {
         setShowHistory(false);
     }
 
+    const historyVisible = showHistory && !offline && !localOnly && mode !== 'offline';
     return (
         <View style={styles.screen}>
-            <View style={showHistory ? styles.hidden : styles.screen}>
+            <View style={historyVisible ? styles.hidden : styles.screen}>
                 <ChatSession key={session} conversation={conversation} onVoltar={onVoltar}
-                    onHistory={() => setShowHistory(true)} onNewChat={() => openChat()} />
+                    onSettings={onSettings} localOnly={localOnly} onHistory={() => setShowHistory(true)} onNewChat={() => openChat()} />
             </View>
-            {showHistory && <ConversationHistory onBack={() => setShowHistory(false)}
+            {historyVisible && <ConversationHistory onBack={() => setShowHistory(false)}
                 onNewChat={() => openChat()} onSelect={openChat} />}
         </View>
     );
 }
 
-function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
+function ChatSession({ conversation, onVoltar, onSettings, localOnly, onHistory, onNewChat }: Props & {
     conversation?: Conversation; onHistory: () => void; onNewChat: () => void;
 }) {
-    const { workspace } = useSession();
-    const chat = useRealInova(workspace?.scope, workspace?.school?.id, conversation);
+    const { workspace, offline } = useSession();
+    const chat = useHybridChat(workspace?.scope, workspace?.school?.id, conversation, localOnly, offline);
     const [draft, setDraft] = useState('');
     const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
     const canSend = chat.canSend && Boolean(chat.retry || draft.trim());
-    const archived = conversation?.status === 'ARCHIVED';
+    const local = chat.provider === 'local';
+    const archived = !local && conversation?.status === 'ARCHIVED';
 
     async function send(message: string) {
         if (!chat.canSend) return;
@@ -85,8 +92,9 @@ function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
             <Header name="RealInova" containerStyle={styles.header} titleStyle={styles.headerTitle}
                 left={<HeaderAction icon={ArrowLeft} label="Voltar" onPress={onVoltar} />}
                 right={<View style={styles.headerActions}>
-                    <HeaderAction icon={History} label="Conversas anteriores" onPress={onHistory} disabled={chat.sending} />
+                    {!offline && !local && workspace && <HeaderAction icon={History} label="Conversas anteriores" onPress={onHistory} disabled={chat.sending} />}
                     <HeaderAction icon={Plus} label="Nova conversa" onPress={onNewChat} disabled={chat.sending} />
+                    {onSettings && <HeaderAction icon={Settings} label="Configurações de inteligência artificial" onPress={onSettings} disabled={chat.sending} />}
                 </View>}
             />
 
@@ -94,12 +102,21 @@ function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
                 keyboardShouldPersistTaps="handled"
                 onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
             >
-                {!conversation && !chat.messages.length && !chat.sending && !chat.retry && (
+                <Text accessibilityLiveRegion="polite" style={styles.provider}>
+                    {local ? `No dispositivo · ${localModel.name}` : 'RealInova online'}
+                </Text>
+                {chat.fallback && <Text style={styles.status}>O serviço online ficou indisponível. Esta conversa continua no dispositivo.</Text>}
+                {offline && !local && <Text style={styles.status}>Conecte-se para usar o RealInova online ou escolha Offline nas configurações.</Text>}
+                {local && chat.model.status !== 'ready' && <Text accessibilityRole="alert" style={styles.status}>
+                    {chat.model.error ?? 'Instale o Llama nas configurações de Inteligência Artificial para conversar offline.'}
+                </Text>}
+                {(local || !conversation) && !chat.messages.length && !chat.sending && !chat.retry && (
                     <>
                         <ChatMessage remetente="assistente"
-                            mensagem="Olá! Sou o RealInova. Posso ajudar a consultar contagens de entradas, pratos servidos e previsões de refeições." />
+                            mensagem={local ? 'Posso ajudar com orientações gerais sobre merenda. No modo local, os indicadores da escola ficam indisponíveis.'
+                                : 'Olá! Sou o RealInova. Posso ajudar a consultar contagens de entradas, pratos servidos e previsões de refeições.'} />
                         <View style={styles.suggestions}>
-                            {perguntasRapidas.map(pergunta => (
+                            {(local ? perguntasLocais : perguntasRapidas).map(pergunta => (
                                 <Button key={pergunta} label={pergunta} onPress={() => void send(pergunta)}
                                     disabled={!chat.canSend} style={styles.suggestionButton} textStyle={styles.suggestionText} />
                             ))}
@@ -107,7 +124,7 @@ function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
                     </>
                 )}
                 {chat.loading && <Loading label="Carregando conversa…" />}
-                {!chat.loading && !chat.loadError && conversation && !chat.messages.length && (
+                {!local && !chat.loading && !chat.loadError && conversation && !chat.messages.length && (
                     <Text style={styles.status}>Esta conversa ainda não tem mensagens.</Text>
                 )}
                 {chat.messages.map(message => (
@@ -126,10 +143,10 @@ function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
                 </>}
                 {chat.sendError && <Text accessibilityRole="alert" style={styles.status}>{chat.sendError}</Text>}
                 {archived && <Text style={styles.status}>Conversa arquivada. Abra uma nova conversa para continuar.</Text>}
-                {!workspace && <Text style={styles.status}>O RealInova precisa de acesso a uma instituição.</Text>}
+                {!local && !workspace && <Text style={styles.status}>O RealInova precisa de acesso a uma instituição.</Text>}
             </ScrollView>
 
-            {!archived && workspace && (
+            {!archived && (local || workspace) && (
                 <View style={styles.composer}>
                     {chat.retry ? (
                         <View style={styles.composerRow}>
@@ -142,12 +159,16 @@ function ChatSession({ conversation, onVoltar, onHistory, onNewChat }: Props & {
                                 placeholder="Digite sua pergunta" placeholderTextColor="#64736A" maxLength={2000}
                                 returnKeyType="send" onSubmitEditing={() => void send(draft)}
                                 accessibilityLabel="Digite sua pergunta" style={styles.messageInput} />
-                            <IconButton icon={Send} color={colors.white} size={21} accessibilityLabel="Enviar mensagem"
-                                onPress={() => void send(draft)} disabled={!canSend} style={styles.sendButton} />
+                            {local && chat.sending && chat.stop ? (
+                                <IconButton icon={Square} color={colors.white} size={19} accessibilityLabel="Interromper geração"
+                                    onPress={chat.stop} style={styles.sendButton} />
+                            ) : <IconButton icon={Send} color={colors.white} size={21} accessibilityLabel="Enviar mensagem"
+                                onPress={() => void send(draft)} disabled={!canSend} style={styles.sendButton} />}
                         </View>
                     )}
                     <Text style={styles.privacyHint}>
-                        {workspace.school?.name ?? workspace.organization.name} · Evite enviar nomes de alunos.
+                        {local ? 'Conversas locais ficam nesta sessão do aplicativo.'
+                            : `${workspace?.school?.name ?? workspace?.organization.name ?? ''} · Evite enviar nomes de alunos.`}
                     </Text>
                 </View>
             )}

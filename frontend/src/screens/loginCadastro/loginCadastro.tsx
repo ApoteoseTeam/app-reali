@@ -41,7 +41,7 @@ function CampoSenha({ style, ...props }: TextInputProps) {
 }
 
 
-export default function TelaAutenticacao() {
+export default function TelaAutenticacao({ onConfiguracoesIA }: { onConfiguracoesIA?: () => void } = {}) {
   const session = useSession();
   const loginEmAndamento = useRef(false);
   const [emailLogin, setEmailLogin] = useState('');
@@ -132,6 +132,7 @@ export default function TelaAutenticacao() {
             style={styles.button}
             onPress={handleLogin}
           />
+          {onConfiguracoesIA && <Button label="Inteligência Artificial" onPress={onConfiguracoesIA} />}
 
           <Text style={styles.note}>
             Não coletamos dados de alunos. Só pesos por preparação.

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { View, Text, Image, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Undo2, Settings, Pencil, CircleUser, Phone, MapPin, Building2, Lock, type LucideIcon } from 'lucide-react-native';
+import { Undo2, Settings, Pencil, CircleUser, Phone, MapPin, Building2, Lock, Database, type LucideIcon } from 'lucide-react-native';
 import { Button } from '../../components/Button/Button';
 import { IconButton } from '../../components/IconButton/IconButton';
 import { Header } from '../../components/header/header';
@@ -42,11 +42,13 @@ const Linha = ({ icone: Icone, texto, onPress }: LinhaProps) => {
   return <View style={styles.line}>{conteudo}</View>;
 };
 
-export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
+export default function PerfilUsuario({ onVoltar, onSelecionarContexto, onConfiguracoesIA, statusOffline }: {
   onVoltar?: () => void;
   onSelecionarContexto?: () => void;
+  onConfiguracoesIA?: () => void;
+  statusOffline?: string;
 } = {}) {
-  const { me, workspace, signOut, updateProfile } = useSession();
+  const { me, workspace, signOut, updateProfile, offline } = useSession();
   const [editor, setEditor] = useState<'profile' | 'password' | null>(null);
   const [name, setName] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -61,6 +63,10 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
 
   function openEditor(next: typeof editor) {
     if (running.current) return;
+    if (next && offline) {
+      setMessage('Conecte-se para alterar o perfil ou a senha.');
+      return;
+    }
     setName(me?.user.full_name ?? '');
     setCurrentPassword('');
     setPassword('');
@@ -86,6 +92,7 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
 
   function changePhoto() {
     void run(async () => {
+      if (offline) throw new Error('Conecte-se para alterar a foto do perfil.');
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         base64: true,
@@ -111,6 +118,7 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
 
   function savePassword() {
     void run(async () => {
+      if (offline) throw new Error('Conecte-se para alterar a senha.');
       if (!currentPassword) throw new Error('Informe sua senha atual.');
       if (password.length < 12) throw new Error('A nova senha deve ter pelo menos 12 caracteres.');
       if (password !== confirmation) throw new Error('As senhas devem coincidir.');
@@ -176,6 +184,8 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto }: {
           {onSelecionarContexto && (
             <Linha icone={Building2} texto="Trocar organização ou escola" onPress={onSelecionarContexto} />
           )}
+            {onConfiguracoesIA && <Linha icone={Settings} texto="Inteligência Artificial" onPress={onConfiguracoesIA} />}
+            {statusOffline && <Linha icone={Database} texto={statusOffline} />}
           <Linha
             icone={Settings}
             texto="Editar perfil"

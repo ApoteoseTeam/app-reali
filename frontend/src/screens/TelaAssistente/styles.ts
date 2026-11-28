@@ -56,6 +56,11 @@ export const styles = StyleSheet.create({
         fontSize: 14,
     },
 
+    provider: {
+        color: colors.secondaryDark,
+        fontSize: 12,
+    },
+
     conversationItem: {
         backgroundColor: colors.surfaceLight,
         borderColor: colors.surface,

@@ -1,5 +1,6 @@
 import { ApiError, type AuthAdapter, type Credentials, HttpClient } from "../api/client";
 import type { Tokens } from "../api/reali";
+import { randomUUID } from 'expo-crypto';
 
 export type Vault = { read(): Promise<string | null>; write(value: string | null): Promise<void> };
 export type Expired = "SESSION_EXPIRED" | "ACCOUNT_DISABLED";
@@ -7,6 +8,7 @@ export type Expired = "SESSION_EXPIRED" | "ACCOUNT_DISABLED";
 export class SessionTokens implements AuthAdapter {
   private access: string | null = null;
   private secret: string | null = null;
+  private offlineId: string | null = null;
   private generation = 0;
   private writing = Promise.resolve();
   private flight: Promise<void> | null = null;
@@ -16,15 +18,17 @@ export class SessionTokens implements AuthAdapter {
   constructor(private readonly vault: Vault) {}
   attach(http: HttpClient) { this.http = http; }
   credentials = (): Credentials => ({access:this.access,generation:this.generation});
+  offlineSession = () => this.offlineId;
   private persist(value: string | null) {
     const write = this.writing.catch(() => undefined).then(() => this.vault.write(value));
     this.writing = write;
     return write;
   }
-  async accept(tokens: Tokens, generation: number) {
+  async accept(tokens: Tokens, generation: number, newLogin = false) {
     if (this.generation !== generation) throw new ApiError(0,"CANCELLED","Solicitação cancelada.");
     if (!tokens.access || !tokens.refresh) throw new ApiError(0,"INVALID_SESSION","A API não retornou uma sessão válida.");
-    try { await this.persist(tokens.refresh); }
+    const offlineId = newLogin ? randomUUID() : this.offlineId ?? randomUUID();
+    try { await this.persist(JSON.stringify({ refresh: tokens.refresh, offlineId })); }
     catch {
       if (this.generation === generation) this.clear();
       throw new ApiError(0,"SECURE_STORAGE","O armazenamento seguro está indisponível.");
@@ -32,12 +36,22 @@ export class SessionTokens implements AuthAdapter {
     if (this.generation !== generation) throw new ApiError(0,"CANCELLED","Solicitação cancelada.");
     this.access = tokens.access;
     this.secret = tokens.refresh;
+    this.offlineId = offlineId;
   }
-  async restore() {
+  async restore(refreshOnline = true) {
     const generation = this.generation;
     const secret = await this.vault.read();
     if (this.generation !== generation || !secret) return false;
-    this.secret = secret;
+    if (secret.startsWith('{')) {
+      const saved = JSON.parse(secret) as { refresh?: string; offlineId?: string };
+      if (typeof saved.refresh !== 'string' || typeof saved.offlineId !== 'string') return false;
+      this.secret = saved.refresh;
+      this.offlineId = saved.offlineId;
+    } else {
+      this.secret = secret;
+      this.offlineId = null;
+    }
+    if (!refreshOnline) return true;
     await this.refresh(this.credentials());
     return Boolean(this.access);
   }
@@ -46,6 +60,7 @@ export class SessionTokens implements AuthAdapter {
     this.access = null;
     const previous = this.secret;
     this.secret = null;
+    this.offlineId = null;
     this.flight = null;
     return {previous, persisted:this.persist(null)};
   }

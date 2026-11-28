@@ -4,6 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { ApiError, type Scope } from '../api/client';
 import type { ChatRequest, Conversation, ConversationMessage } from '../api/reali';
 import { api } from '../session/provider';
+import { onlineProvider } from '../ai/onlineProvider';
 
 const pollInterval = 5000;
 const executionLease = 180000;
@@ -12,7 +13,8 @@ function pending(message: ConversationMessage) {
     return message.status === 'PENDING' && Date.now() - Date.parse(message.created_at) < executionLease;
 }
 
-export function useRealInova(scope?: Scope, schoolId?: string, conversation?: Conversation) {
+export function useRealInova(scope?: Scope, schoolId?: string, conversation?: Conversation,
+    fallback?: (message: string, error: { code: string; status: number }) => boolean) {
     const [conversationId, setConversationId] = useState(conversation?.id);
     const [messages, setMessages] = useState<ConversationMessage[]>([]);
     const [loading, setLoading] = useState(Boolean(conversation));
@@ -65,6 +67,10 @@ export function useRealInova(scope?: Scope, schoolId?: string, conversation?: Co
         sendController.current = null;
     }, []);
 
+    useEffect(() => {
+        if (!scope) sendController.current?.abort();
+    }, [scope]);
+
     const waiting = messages.some(pending);
     const canSend = Boolean(scope && !loading && !loadError && !sending && !waiting && conversation?.status !== 'ARCHIVED');
 
@@ -93,7 +99,7 @@ export function useRealInova(scope?: Scope, schoolId?: string, conversation?: Co
             let accepted = false;
             const deadline = Date.now() + executionLease + pollInterval;
             try {
-                result = await api.chat(scope, body, controller.signal);
+                result = await onlineProvider.send({ scope, body }, controller.signal);
                 while (result.status === 'PENDING') {
                     accepted = true;
                     if (Date.now() >= deadline) {
@@ -101,10 +107,14 @@ export function useRealInova(scope?: Scope, schoolId?: string, conversation?: Co
                     }
                     await new Promise(resolve => setTimeout(resolve, pollInterval));
                     if (controller.signal.aborted) return;
-                    result = await api.chat(scope, body, controller.signal);
+                    result = await onlineProvider.send({ scope, body }, controller.signal);
                 }
             } catch (error) {
                 if (controller.signal.aborted) return;
+                if (error instanceof ApiError && fallback?.(body.message, error)) {
+                    setRetry(undefined);
+                    return true;
+                }
                 const uncertain = accepted || !(error instanceof ApiError) || error.status === 0
                     || error.code === 'INVALID_RESPONSE' || (error.status >= 500 && error.code !== 'AI_PROVIDER_UNAVAILABLE');
                 setRetry(uncertain ? body : undefined);
@@ -120,6 +130,10 @@ export function useRealInova(scope?: Scope, schoolId?: string, conversation?: Co
                 throw error;
             }
 
+            if (result.status === 'FAILED' && result.error && fallback?.(body.message, { status: 502, code: result.error.code })) {
+                setRetry(undefined);
+                return true;
+            }
             setConversationId(result.conversation_id);
             setRetry(undefined);
             setMessages(current => [...current, {

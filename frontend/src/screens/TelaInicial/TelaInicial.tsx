@@ -3,7 +3,7 @@ import { styles } from './styles';
 
 import { Button } from '../../components/Button/Button'
 
-export default function TelaInicial({ onEntrar }: { onEntrar?: () => void } = {}) {
+export default function TelaInicial({ onEntrar, onConfiguracoesIA }: { onEntrar?: () => void; onConfiguracoesIA?: () => void } = {}) {
     return (
         <View style={styles.container}>
             {/* 1. Decoração azul do topo esquerdo */}
@@ -28,6 +28,7 @@ export default function TelaInicial({ onEntrar }: { onEntrar?: () => void } = {}
 
                 <View style={styles.buttonContainer}>
                     <Button label="Entrar" onPress={onEntrar} />
+                    {onConfiguracoesIA && <Button label="Inteligência Artificial" onPress={onConfiguracoesIA} />}
                 </View>
             </View>
 

@@ -48,7 +48,15 @@
           "microphonePermission": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "llama.rn",
+        {
+          "enableOpenCLAndHexagon": false,
+          "enableEntitlements": false
+        }
+      ],
+      ["expo-sqlite", { "useSQLCipher": true }]
     ]
   }
 }

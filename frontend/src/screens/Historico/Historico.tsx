@@ -34,7 +34,7 @@ type Props = {
 const quantity = (value: number | null) => value?.toLocaleString('pt-BR') ?? '—';
 
 export default function Historico({ onInicioPress, onRelatoriosPress, onCardapioPress }: Props) {
-    const { workspace, can } = useSession();
+    const { workspace, can, offline } = useSession();
     const scope = workspace?.scope;
     const school = workspace?.school;
     const [mealType, setMealType] = useState<MealType>('LUNCH');
@@ -51,7 +51,7 @@ export default function Historico({ onInicioPress, onRelatoriosPress, onCardapio
     const end = week[6] > today ? today : week[6];
     const canPrevious = start > earliestDate;
     const canNext = end < today;
-    const canExport = can('analytics_reports');
+    const canExport = !offline && can('analytics_reports');
     const period = `${dateLabel(start)} a ${dateLabel(end)}`;
     const query = { school: school?.id, meal_type: mealType, start_date: start, end_date: end };
     const history = useRemote(`history/${start}/${end}/${mealType}`, signal => api.all(

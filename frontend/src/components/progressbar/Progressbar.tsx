@@ -3,13 +3,14 @@ import { progressBarStyles } from "./styles"
 
 type ProgressbarProps = {
     progress: number
+    accessibilityLabel?: string
 }
 
-export const ProgressBar = ({ progress }: ProgressbarProps) => {
+export const ProgressBar = ({ progress, accessibilityLabel = 'Carregamento do aplicativo' }: ProgressbarProps) => {
     const safeProgress = Math.max(0, Math.min(100, progress));
     return (
         <View accessibilityRole="progressbar"
-            accessibilityLabel="Carregamento do aplicativo"
+            accessibilityLabel={accessibilityLabel}
             accessibilityValue={{
                 min: 0,
                 max: 100,

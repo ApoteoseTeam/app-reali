@@ -1,10 +1,13 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { getNetworkStateAsync, useNetworkState } from 'expo-network';
 
 import { apiBase, ApiError, HttpClient, type Scope } from "../api/client";
 import { RealiApi, type Me, type Member, type Organization, type ProfileUpdate, type School } from "../api/reali";
 import { SessionTokens } from "./tokens";
+import { isOfflineLeaseValid, isTemporarilyUnavailable, offlineDataKey, offlineLease } from '../offline/policy';
+import { offlineStore } from '../offline/storage';
 
 const refreshKey = "reali.refresh.v1";
 const tokens = new SessionTokens({
@@ -26,10 +29,13 @@ type Selection = {organization?: string; school?: string};
 export type SessionStatus = "INITIALIZING" | "UNAUTHENTICATED" | "AUTHENTICATED" | "SESSION_EXPIRED" | "ACCOUNT_DISABLED";
 export type Workspace = {
   key: string; scope: Scope; organization: Organization; member: Member;
-  schools: School[]; school: School | null; cache: Map<string, unknown>;
+  schools: School[]; school: School | null; cache: Map<string, unknown>; storagePrefix?: string;
 };
-type State = {status: SessionStatus; me: Me | null; organizations: Organization[]; workspace: Workspace | null; error: string | null; selecting: boolean};
-const initial: State = {status:"INITIALIZING",me:null,organizations:[],workspace:null,error:null,selecting:false};
+type State = {status: SessionStatus; me: Me | null; organizations: Organization[]; workspace: Workspace | null; error: string | null; selecting: boolean; offline: boolean; verifiedAt: number};
+const initial: State = {status:"INITIALIZING",me:null,organizations:[],workspace:null,error:null,selecting:false,offline:false,verifiedAt:0};
+type OfflineWorkspace = {
+  me: Me; organizations: Organization[]; organization: Organization; schools: School[]; school: School; verifiedAt: number;
+};
 type Session = State & {
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
@@ -59,6 +65,17 @@ function savePreference(user:number, selection:Selection) {
   }
 }
 
+function sessionStorageKey() {
+  const id = tokens.offlineSession();
+  return id && offlineStore.available ? `session:${getApiBase()}:${id}` : null;
+}
+
+function storagePrefix(organization: Organization, school: School | null, member: Member) {
+  const id = tokens.offlineSession();
+  return id && offlineStore.available && school
+    ? offlineDataKey(id, organization.id, school.id, member.role, member.capabilities ?? []) : undefined;
+}
+
 export function SessionProvider({children}:{children:ReactNode}) {
   const [state, setState] = useState(initial);
   const saved = useRef(state);
@@ -67,6 +84,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
   const loading = useRef<AbortController | null>(null);
   const signing = useRef(false);
   const refreshContext = useRef<Promise<void> | null>(null);
+  const network = useNetworkState();
 
   const commit = useCallback((next:State) => { saved.current = next; setState(next); }, []);
   const isolate = useCallback(() => {
@@ -75,6 +93,28 @@ export function SessionProvider({children}:{children:ReactNode}) {
     saved.current.workspace?.cache.clear();
     return ++revision.current;
   }, []);
+
+  const restoreOffline = useCallback(async (run: number) => {
+    try {
+      const key = sessionStorageKey();
+      const snapshot = key ? await offlineStore.read<OfflineWorkspace>(key) : undefined;
+      if (!snapshot || run !== revision.current || !isOfflineLeaseValid(snapshot.verifiedAt)) return false;
+      const { me, organizations, organization, schools, school, verifiedAt } = snapshot;
+      const member = me.memberships.find(item => item.organization === organization.id && item.is_active);
+      if (!member || !organization.is_active || !school.is_active || school.organization !== organization.id
+        || !schools.some(item => item.id === school.id && item.is_active)) return false;
+      tenantAbort.current = new AbortController();
+      const workspace: Workspace = {
+        key: `${me.user.id}:${organization.id}:${school.id}:${run}`, cache: new Map(),
+        scope: { organization: organization.id, signal: tenantAbort.current.signal },
+        organization, member, schools, school, storagePrefix: storagePrefix(organization, school, member),
+      };
+      commit({status:'AUTHENTICATED', me, organizations, workspace, error:null, selecting:false, offline:true, verifiedAt});
+      return true;
+    } catch {
+      return false;
+    }
+  }, [commit]);
 
   const hydrate = useCallback(async (selection?:Selection, preserve=false) => {
     if (refreshContext.current && preserve) return refreshContext.current;
@@ -118,19 +158,37 @@ export function SessionProvider({children}:{children:ReactNode}) {
         }
         const workspace = organization && member
           ? {...(same ? {key:previous.key,cache:previous.cache,scope:previous.scope} :
-              {key:`${me.user.id}:${organization.id}:${school?.id??""}:${run}`,cache:new Map<string,unknown>(),scope:{organization:organization.id,signal:tenantAbort.current?.signal}}),
+              {key:`${me.user.id}:${organization.id}:${school?.id??""}:${run}`,cache:new Map<string,unknown>(),scope:{organization:organization.id,signal:tenantAbort.current?.signal},
+                storagePrefix:storagePrefix(organization,school,member)}),
               organization,member,schools,school}
           : null;
         if (workspace?.school) savePreference(me.user.id,{organization:workspace.organization.id,school:workspace.school.id});
         const lostAccess = Boolean(pref.organization && organization?.id !== pref.organization || pref.school && school?.id !== pref.school);
-        commit({status:"AUTHENTICATED",me,organizations,workspace,selecting:false,error:lostAccess?"Seu acesso institucional mudou. Confira as escolas disponíveis.":null});
+        const verifiedAt = Date.now();
+        commit({status:"AUTHENTICATED",me,organizations,workspace,selecting:false,offline:false,verifiedAt,error:lostAccess?"Seu acesso institucional mudou. Confira as escolas disponíveis.":null});
+        const key = sessionStorageKey();
+        if (key && workspace?.school) {
+          const { id, email, full_name } = me.user;
+          const snapshot: OfflineWorkspace = { me:{...me,user:{id,email,full_name}}, organizations, organization:workspace.organization,
+            school:workspace.school, schools:workspace.schools, verifiedAt };
+          await offlineStore.write(key, snapshot).catch(() => undefined);
+        } else if (key) {
+          await offlineStore.remove(key).catch(() => undefined);
+        }
       } catch (cause) {
         if (run !== revision.current) return;
         const message = cause instanceof Error ? cause.message : "Não foi possível verificar a sessão.";
         if (cause instanceof ApiError && [401,403].includes(cause.status)) {
           tokens.clear();
+          void offlineStore.clear().catch(() => undefined);
           isolate();
           commit({...initial,status:"SESSION_EXPIRED",error:message});
+        } else if (!selection && cause instanceof ApiError && isTemporarilyUnavailable(cause) && offlineStore.available) {
+          if (original.workspace?.storagePrefix && isOfflineLeaseValid(original.verifiedAt)) {
+            commit({...original,offline:true,selecting:false,error:null});
+          } else if (!await restoreOffline(run) && run === revision.current) {
+            commit({...saved.current,selecting:false,error:message});
+          }
         } else if (selection) {
           commit({...saved.current,selecting:false});
           throw cause;
@@ -142,7 +200,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
     if (preserve) refreshContext.current = task;
     try { await task; }
     finally { if (refreshContext.current === task) refreshContext.current = null; }
-  }, [commit,isolate]);
+  }, [commit,isolate,restoreOffline]);
 
   const initialize = useCallback(async () => {
     if (signing.current) return;
@@ -150,21 +208,30 @@ export function SessionProvider({children}:{children:ReactNode}) {
     const run = isolate();
     commit(initial);
     try {
-      const restored = await tokens.restore();
+      const restored = await tokens.restore(false);
       if (run !== revision.current) return;
       if (restored) {
+        const network = offlineStore.available ? await getNetworkStateAsync().catch(() => undefined) : undefined;
+        if (network?.isConnected === false || network?.isInternetReachable === false) {
+          if (!await restoreOffline(run) && run === revision.current) commit({...initial,status:"UNAUTHENTICATED",error:"Conecte-se para preparar ou atualizar o acesso offline."});
+          return;
+        }
+        await tokens.refresh(tokens.credentials());
+        if (run !== revision.current) return;
         await hydrate();
         if (saved.current.status === "INITIALIZING") commit({...saved.current, status:"UNAUTHENTICATED"});
       }
       else commit({...initial,status:"UNAUTHENTICATED"});
     } catch (error) {
+      if (error instanceof ApiError && isTemporarilyUnavailable(error) && await restoreOffline(run)) return;
       if (run === revision.current) commit({...initial,status:"UNAUTHENTICATED",error:error instanceof Error?error.message:"Não foi possível recuperar a sessão."});
     } finally { signing.current = false; }
-  },[commit,hydrate,isolate]);
+  },[commit,hydrate,isolate,restoreOffline]);
 
   useEffect(() => {
     tokens.onExpired = status => {
       isolate();
+      void offlineStore.clear().catch(() => undefined);
       commit({...initial,status,error:status==="ACCOUNT_DISABLED"?"Sua conta está desativada.":"Sua sessão expirou. Entre novamente."});
     };
     let mounted=true;
@@ -173,8 +240,47 @@ export function SessionProvider({children}:{children:ReactNode}) {
   },[commit,initialize,isolate]);
 
   const revalidate = useCallback(async () => {
-    if (saved.current.status==="AUTHENTICATED" && !saved.current.selecting && tokens.credentials().access) await hydrate(undefined,true);
-  },[hydrate]);
+    const current = saved.current;
+    if (current.status !== 'AUTHENTICATED' || current.selecting || signing.current) return;
+    if (current.offline && !isOfflineLeaseValid(current.verifiedAt)) {
+      isolate();
+      commit({...initial,status:'UNAUTHENTICATED',error:'Conecte-se à internet para renovar seu acesso offline.'});
+      return;
+    }
+    const run = revision.current;
+    try {
+      if (current.offline) {
+        const connection = await getNetworkStateAsync().catch(() => undefined);
+        if (connection?.isConnected === false || connection?.isInternetReachable === false || run !== revision.current) return;
+      }
+      if (!tokens.credentials().access) await tokens.refresh(tokens.credentials());
+      if (run === revision.current) await hydrate(undefined,true);
+    } catch (error) {
+      if (run === revision.current && !(error instanceof ApiError && isTemporarilyUnavailable(error))) {
+        isolate();
+        tokens.clear();
+        void offlineStore.clear().catch(() => undefined);
+        commit({...initial,status:'SESSION_EXPIRED',error:'Entre novamente para renovar seu acesso.'});
+      }
+    }
+  },[commit,hydrate,isolate]);
+
+  useEffect(() => {
+    if (!offlineStore.available) return;
+    if (network.isConnected === true && network.isInternetReachable !== false) void revalidate();
+    if (network.isConnected === false || network.isInternetReachable === false) {
+      const current = saved.current;
+      if (current.status === 'AUTHENTICATED' && !current.offline && current.workspace?.storagePrefix && isOfflineLeaseValid(current.verifiedAt)) {
+        commit({...current,offline:true,error:null});
+      }
+    }
+  }, [commit, network.isConnected, network.isInternetReachable, revalidate]);
+
+  useEffect(() => {
+    if (!state.offline) return;
+    const timer = setTimeout(() => void revalidate(), Math.max(0, state.verifiedAt + offlineLease - Date.now()));
+    return () => clearTimeout(timer);
+  }, [state.offline, state.verifiedAt, revalidate]);
 
   useEffect(() => {
     const listener = AppState.addEventListener("change", value => { if (value === "active") void revalidate(); });
@@ -187,7 +293,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
     try {
       const credentials = tokens.credentials();
       const session = await api.login(email,password);
-      await tokens.accept(session,credentials.generation);
+      await tokens.accept(session,credentials.generation,true);
       await hydrate();
       if (saved.current.status !== "AUTHENTICATED") {
         if (saved.current.status !== "SESSION_EXPIRED") commit({...initial,error:saved.current.error});
@@ -201,7 +307,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
     signing.current=true;
     isolate();
     commit({...initial,status:"UNAUTHENTICATED"});
-    try { await tokens.logout(); }
+    try { await Promise.all([tokens.logout(), offlineStore.clear().catch(() => undefined)]); }
     catch (error) {
       const message = error instanceof ApiError && error.code === "SECURE_STORAGE"
         ? error.message : "A sessão local foi encerrada. A confirmação de saída no servidor ficou indisponível.";
@@ -210,6 +316,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
   };
 
   const updateProfile = async (update: ProfileUpdate) => {
+    if (saved.current.offline) throw new ApiError(0,'OFFLINE','Conecte-se para alterar seu perfil.');
     const generation = tokens.credentials().generation;
     const user = await api.updateProfile(update);
     await refreshContext.current;
@@ -219,7 +326,10 @@ export function SessionProvider({children}:{children:ReactNode}) {
     }
   };
 
-  return <Context.Provider value={{...state, signIn, signOut, updateProfile, select:(organization,school)=>hydrate({organization,school}),
+  return <Context.Provider value={{...state, signIn, signOut, updateProfile, select:(organization,school)=>{
+    if (state.offline) return Promise.reject(new ApiError(0,'OFFLINE','Conecte-se para trocar de escola.'));
+    return hydrate({organization,school});
+  },
     revalidate, retry:()=>{ void initialize(); },can:name=>state.workspace?.member.capabilities?.includes(name) ?? false}}>
     {children}
   </Context.Provider>;
