@@ -101,7 +101,7 @@ export default function Historico({ }: Props) {
 
     return (
         <View style={styles.container}>
-            <Header name="Histórico de refeições" right={null} titleStyle={styles.headerTitle} />
+            <Header name="Histórico de refeições" right={null} titleStyle={styles.headerTitle} containerStyle={styles.header} />
             <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
                 {school && <Text style={styles.school}>{school.name}</Text>}
 

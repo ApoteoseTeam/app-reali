@@ -1,8 +1,10 @@
 
 import { StyleSheet } from 'react-native';
 import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
 
 const azulGestao = '#102B53';
+
 
 export const styles = StyleSheet.create({
     screen: {
@@ -102,6 +104,12 @@ export const styles = StyleSheet.create({
     secondaryButton: {
         backgroundColor: '#FFFFFF',
     },
+
+        buttonText: {
+            color: '#ffffff',
+            fontSize: typography.sizes.body,
+            fontWeight: typography.weights.bold,
+        },
 
     secondaryText: {
         color: azulGestao,

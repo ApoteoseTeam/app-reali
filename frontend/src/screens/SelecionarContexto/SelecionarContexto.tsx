@@ -95,7 +95,7 @@ export default function SelecionarContexto({ onCancel, onComplete }: Props) {
 
   return (
     <View style={styles.screen}>
-      <Header name="Organização e escola" right={null} titleStyle={styles.headerTitle} />
+      <Header name="Organização e escola" right={null} titleStyle={styles.headerTitle}  containerStyle={styles.header}  />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {!!organizations.length && (
           <View style={styles.section} accessibilityRole="radiogroup" accessibilityLabel="Organização">

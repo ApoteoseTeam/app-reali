@@ -299,6 +299,7 @@ export default function Relatorio({onCardapioPress,  }: FormularioResumoProps = 
                 />
 
                 <Button
+                    textStyle={styles.buttonText}
                     label="Baixar PDF"
                     accessibilityRole="button"
                     disabled={!podeExportar}
