@@ -10,14 +10,13 @@ import { prepareOfflineData } from './offline/sync';
 import { colors } from './theme/colors';
 import { SafeModal } from './components/SafeModal/SafeModal';
 import { useRemote } from './hooks/useRemote';
-import { dateLabel, localDate, weekDays } from './services/dates';
+import { dateLabel, localDate } from './services/dates';
 import TelaInicial from './screens/TelaInicial/TelaInicial';
-import CardapioGestao from './screens/CardapioGestao/CardapioGestao';
+import Cardapio from './screens/Cardapio/Cardapio';
 import Login from './screens/loginCadastro/loginCadastro';
 import Home from './screens/HomeGestao/Home';
 import HomeCozinha from './screens/HomeCozinha/HomeCozinha';
 import PerfilUsuario from './screens/PerfilUsuario/PerfilUsuario';
-import Cardapio from './screens/CardapioCozinha/CardapioCozinha';
 import Relatorio from './screens/Relatorio/Relatorio';
 import TelaAssistente from './screens/TelaAssistente/TelaAssistente';
 import Historico from './screens/Historico/Historico';
@@ -113,13 +112,7 @@ function SignedIn() {
   const dashboard = useRemote('dashboard/' + today, signal => api.dashboard(scope!, query, signal),
     Boolean(scope && school && showIndicators && screen === 'home'), 60000);
 
-  const days = weekDays(today);
-  const end = days[6] > today ? today : days[6];
-
-  const menu = useRemote(`menu/${days[0]}/${end}`, signal => api.all(
-    () => api.mealMetrics(scope!, { school: school?.id, start_date: days[0], end_date: end }, signal),
-    { scope, signal }), Boolean(scope && school && screen === 'cardapio'));
-  const error = dashboard.error?.message ?? menu.error?.message;
+  const error = dashboard.error?.message;
   const workspaceRef = useRef(workspace);
 
   useEffect(() => { workspaceRef.current = workspace; }, [workspace]);
@@ -163,37 +156,7 @@ function SignedIn() {
   }
 
   if (screen === 'cardapio') {
-    const menuProps = {
-      periodo: `${dateLabel(days[0])} a ${dateLabel(days[6])}`,
-
-      dias: days.map(day => {
-        const meals =
-          menu.data?.filter(
-            item => item.reference_date === day,
-          ) ?? [];
-
-        return {
-          dia: dateLabel(day),
-
-          refeicoes: meals.map(item => ({
-            nome: mealTypes[item.meal_type],
-            preparacoes: [],
-          })),
-
-          planejamento:
-            showForecast && meals.length === 1
-              ? meals[0].total_forecast_plates ?? undefined
-              : undefined,
-        };
-      }),
-
-      onInicioPress: home,
-    };
-    return withTabs(<View style={offlineStyles.screen}>
-      {offline && menu.error && <Text style={offlineStyles.banner}>{menu.error.message}</Text>}
-      {kitchenLayout ? <Cardapio {...menuProps} onPerfilPress={profile} onHistoricoPress={history} />
-        : <CardapioGestao {...menuProps} onRelatoriosPress={report} onHistoricoPress={history} />}
-    </View>);
+    return withTabs(<Cardapio />);
   }
 
   if (screen === 'historico') {

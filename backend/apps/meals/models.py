@@ -37,6 +37,7 @@ class MealService(BaseModel):
     date = models.DateField(db_index=True)
     meal_type = models.CharField(max_length=10, choices=MealType.choices)
     scheduled_time = models.TimeField()
+    preparations = models.JSONField(default=list, blank=True)
     scheduled_end_time = models.TimeField(null=True, blank=True)
     entry_window_start = models.TimeField(null=True, blank=True)
     schedule = models.ForeignKey(

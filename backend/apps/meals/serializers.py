@@ -13,8 +13,27 @@ from .models import (
 )
 
 
+class MealPreparationSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+    quantity = serializers.DecimalField(
+        max_digits=9, decimal_places=3, min_value=Decimal("0.001")
+    )
+    unit = serializers.CharField(max_length=30)
+
+    def validate(self, attrs):
+        # PATCH makes fields optional at the root, but each submitted row is complete.
+        missing = {"name", "quantity", "unit"} - attrs.keys()
+        if missing:
+            raise serializers.ValidationError(
+                {key: "Informe este campo." for key in sorted(missing)}
+            )
+        attrs["quantity"] = format(attrs["quantity"], "f")
+        return attrs
+
+
 class MealServiceSerializer(serializers.ModelSerializer):
     school = ActiveSchoolField()
+    preparations = MealPreparationSerializer(many=True, required=False, max_length=30)
 
     class Meta:
         model = MealService
@@ -24,6 +43,7 @@ class MealServiceSerializer(serializers.ModelSerializer):
             "date",
             "meal_type",
             "scheduled_time",
+            "preparations",
             "scheduled_end_time",
             "entry_window_start",
             "schedule",
@@ -233,4 +253,15 @@ class ScheduleFilters(serializers.Serializer):
 
 class ServiceFilters(ScheduleFilters):
     date = serializers.DateField(required=False)
+    start_date = serializers.DateField(source="date__gte", required=False)
+    end_date = serializers.DateField(source="date__lte", required=False)
     status = serializers.ChoiceField(choices=MealService.Status.choices, required=False)
+
+    def validate(self, attrs):
+        start = attrs.get("date__gte")
+        end = attrs.get("date__lte")
+        if start and end and start > end:
+            raise serializers.ValidationError(
+                {"end_date": "A data final deve ser igual ou posterior à inicial."}
+            )
+        return attrs

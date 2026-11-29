@@ -12,6 +12,11 @@ export type ProfileUpdate = { full_name?: string; profile_photo?: string };
 export type Me = { user: ProfileUser; memberships: Member[] };
 export type MealType = "BREAKFAST" | "LUNCH" | "SNACK" | "DINNER";
 export type MealStatus = "PLANNED" | "PREPARING" | "SERVING" | "FINISHED" | "CANCELLED";
+export type MealPreparation = { name: string; quantity: string; unit: string };
+export type MealServiceInput = {
+  school: string; date: string; meal_type: MealType; scheduled_time: string; preparations: MealPreparation[];
+};
+export type MealService = MealServiceInput & { id: string; status: MealStatus };
 export type Metrics = {
   date?: string; school_id?: string; total_student_entries: number | null; total_forecast_plates: number | null;
   total_served_plates: number | null; forecast_difference: number | null; absolute_error: number | null;
@@ -44,6 +49,7 @@ export type ChatResult = {
 
 export const mealTypes: Record<MealType, string> = { BREAKFAST: "Café da manhã", LUNCH: "Almoço", SNACK: "Lanche", DINNER: "Jantar" };
 export const roleNames: Record<string, string> = { MANAGER: "Gestor", COOK: "Cozinha", NUTRITIONIST: "Nutrição", SECRETARIAT: "Secretaria" };
+export const weeklyMealsKey = (startDate: string) => `meal-services/${startDate}`;
 
 export class RealiApi {
   constructor(readonly http: HttpClient) {}
@@ -72,6 +78,12 @@ export class RealiApi {
   dashboard = (scope: Scope, query: Query, signal?: AbortSignal) => this.http.request<Dashboard>("analytics/dashboard/", {scope,query,signal});
   summary = (scope: Scope, query: Query, signal?: AbortSignal) => this.http.request<Summary>("analytics/organizations/summary/", {scope,query,signal});
   mealMetrics = (scope: Scope, query: Query, signal?: AbortSignal) => this.http.request<Page<MealMetrics>>("analytics/meal-services/", {scope,query,signal});
+  mealServices = (scope: Scope, query: Range & { school: string }, signal: AbortSignal) => this.all(
+    () => this.http.request<Page<MealService>>("meal-services/", { scope, query, signal }), { scope, signal });
+  createMealService = (scope: Scope, body: MealServiceInput) =>
+    this.http.request<MealService>("meal-services/", { scope, method: "POST", body });
+  updateMealPreparations = (scope: Scope, id: string, preparations: MealPreparation[]) =>
+    this.http.request<MealService>(`meal-services/${encodeURIComponent(id)}/`, { scope, method: "PATCH", body: { preparations } });
   report = (scope: Scope, query: Query, file_format:"pdf"|"csv", signal?: AbortSignal) => this.http.request<ArrayBuffer>("analytics/reports/export/", {scope,signal,binary:true,timeout:30000,query:{...query,file_format}});
   conversations = (scope: Scope, signal: AbortSignal) => this.all(
     () => this.http.request<Page<Conversation>>("ai/conversations/", { scope, signal }), { scope, signal });

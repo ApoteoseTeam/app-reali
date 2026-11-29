@@ -134,6 +134,7 @@ SERVICE_FIELDS = (
     "date",
     "meal_type",
     "scheduled_time",
+    "preparations",
     "scheduled_end_time",
     "entry_window_start",
     "history_excluded",
