@@ -1,4 +1,5 @@
-import { Modal, View, Text } from 'react-native';
+import { View, Text } from 'react-native';
+import { SafeModal } from '../SafeModal/SafeModal';
 import { LogOut } from 'lucide-react-native';
 
 import { Button } from '../Button/Button';
@@ -17,7 +18,7 @@ export const LogoutModal = ({
     onConfirm,
 }: LogoutModalProps) => {
     return (
-        <Modal
+        <SafeModal
             visible={visible}
             transparent
             animationType="fade"
@@ -56,6 +57,6 @@ export const LogoutModal = ({
                     </View>
                 </View>
             </View>
-        </Modal>
+        </SafeModal>
     );
 };

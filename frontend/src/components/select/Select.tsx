@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { View, Text, Pressable, Modal, FlatList } from "react-native";
+import { View, Text, Pressable, FlatList } from "react-native";
+import { SafeModal } from '../SafeModal/SafeModal';
 import { ChevronDown, Check } from "lucide-react-native";
 import {styles} from "./styles"
 
@@ -44,7 +45,7 @@ export function Select({ label, options, value, onChange, placeholder = "Selecio
         <ChevronDown size={20} color={isRelatorio ? '#FFFFFF' : '#64748B'} />
       </Pressable>
 
-      <Modal
+      <SafeModal
         visible={visible}
         transparent
         animationType="fade"
@@ -78,7 +79,7 @@ export function Select({ label, options, value, onChange, placeholder = "Selecio
             />
           </Pressable>
         </Pressable>
-      </Modal>
+      </SafeModal>
     </View>
   );
 }

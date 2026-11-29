@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeModal } from '../../components/SafeModal/SafeModal';
 import { ArrowLeft, Trash2 } from 'lucide-react-native';
 
 import { Button } from '../../components/Button/Button';
@@ -157,7 +158,7 @@ export default function AdicionarCardapio({
                 />
             </View>
 
-            <Modal
+            <SafeModal
                 visible={seletorAberto}
                 transparent
                 animationType="fade"
@@ -193,7 +194,7 @@ export default function AdicionarCardapio({
                         />
                     </View>
                 </View>
-            </Modal>
+            </SafeModal>
         </View>
     );
 }

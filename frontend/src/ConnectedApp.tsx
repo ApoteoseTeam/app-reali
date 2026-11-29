@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { initialWindowMetrics, SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { api, SessionProvider, useSession } from './session/provider';
 import { mealTypes } from './api/reali';
 import { AISettingsProvider } from './ai/AISettings';
 import { modelStorage } from './ai/modelStorage';
 import { prepareOfflineData } from './offline/sync';
 import { colors } from './theme/colors';
+import { SafeModal } from './components/SafeModal/SafeModal';
 import { useRemote } from './hooks/useRemote';
 import { dateLabel, localDate, weekDays } from './services/dates';
 import TelaInicial from './screens/TelaInicial/TelaInicial';
@@ -97,9 +100,9 @@ function SignedIn() {
     return <>
       <PerfilUsuario onVoltar={home} onSelecionarContexto={offline ? undefined : () => setShowContext(true)}
         onConfiguracoesIA={() => openSettings('perfil')} statusOffline={preparation} />
-      {!offline && showContext && <Modal visible animationType="slide" onRequestClose={closeContext}>
+      {!offline && showContext && <SafeModal visible animationType="slide" onRequestClose={closeContext}>
         <SelecionarContexto onCancel={closeContext} onComplete={() => setShowContext(false)} />
-      </Modal>}
+      </SafeModal>}
     </>;
   }
   if (screen === 'cardapio') {
@@ -184,8 +187,17 @@ function SignedOut({ sessionExpired }: { sessionExpired: boolean }) {
 }
 
 export default function App() {
-  return <AISettingsProvider><SessionProvider><SessionScreen /></SessionProvider></AISettingsProvider>;
+  return <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+    <StatusBar style="dark" />
+    <SafeAreaView style={appStyles.safeArea}>
+      <AISettingsProvider><SessionProvider><SessionScreen /></SessionProvider></AISettingsProvider>
+    </SafeAreaView>
+  </SafeAreaProvider>;
 }
+
+const appStyles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.white },
+});
 
 const offlineStyles = StyleSheet.create({
   screen: { flex: 1 },

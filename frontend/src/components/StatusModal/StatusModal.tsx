@@ -1,10 +1,10 @@
 
 import {
-  Modal,
   View,
   Text,
   ActivityIndicator,
 } from "react-native";
+import { SafeModal } from '../SafeModal/SafeModal';
 
 import { Check, CircleAlert } from "lucide-react-native";
 
@@ -33,7 +33,7 @@ export function StatusModal({
   onViewHistory,
 }: StatusModalProps) {
   return (
-    <Modal
+    <SafeModal
       visible={visible}
       transparent
       animationType="fade"
@@ -146,6 +146,6 @@ export function StatusModal({
 
         </View>
       </View>
-    </Modal>
+    </SafeModal>
   );
 }

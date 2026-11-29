@@ -1,6 +1,7 @@
 
 import { useEffect, useState, useRef } from 'react';
-import { Modal, Platform, ScrollView, Text, View, Pressable } from 'react-native';
+import { Platform, ScrollView, Text, View, Pressable } from 'react-native';
+import { SafeModal } from '../../components/SafeModal/SafeModal';
 import { ClipboardList, History, House, TrendingUp } from 'lucide-react-native';
 
 import { BarList } from '../../components/BarList/BarList';
@@ -314,7 +315,7 @@ export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapio
                     style={[styles.button, !podeExportar && styles.disabled]}
                 />
             </View>
-            <Modal
+            <SafeModal
                 visible={compartilharAberto || estadoPdf !== null}
                 transparent
                 animationType="fade"
@@ -341,7 +342,7 @@ export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapio
                         onAbrirCanal={() => void executarAcaoPdf('abrirCanal')}
                     />
                 )}
-            </Modal>
+            </SafeModal>
             <View style={styles.footer}>
                 {abas.filter(aba => aba.ativa || aba.onPress).map(({ titulo, Icone, ativa, onPress }) => {
                     const cor = ativa ? '#C8DFB9' : '#FFFFFF';  // adicionar navegação entre os icones do rodape

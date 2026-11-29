@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import {Modal, Pressable, ScrollView, Text, View,} from 'react-native';
+import {Pressable, ScrollView, Text, View,} from 'react-native';
+import { SafeModal } from '../SafeModal/SafeModal';
 
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { CalendarDays } from 'lucide-react-native';
@@ -92,7 +93,7 @@ export function DateField({
                 </View>
             </Pressable>
 
-            <Modal
+            <SafeModal
                 visible={aberto}
                 transparent
                 animationType="fade"
@@ -136,7 +137,7 @@ export function DateField({
                         />
                     </ScrollView>
                 </View>
-            </Modal>
+            </SafeModal>
         </View>
     );
 }
