@@ -12,6 +12,7 @@ export type ProfileUpdate = { full_name?: string; profile_photo?: string };
 export type Me = { user: ProfileUser; memberships: Member[] };
 export type MealType = "BREAKFAST" | "LUNCH" | "SNACK" | "DINNER";
 export type MealStatus = "PLANNED" | "PREPARING" | "SERVING" | "FINISHED" | "CANCELLED";
+export type MealAction = "start" | "start-serving" | "finish";
 export type MealPreparation = { name: string; quantity: string; unit: string };
 export type MealServiceInput = {
   school: string; date: string; meal_type: MealType; scheduled_time: string; preparations: MealPreparation[];
@@ -84,6 +85,10 @@ export class RealiApi {
     this.http.request<MealService>("meal-services/", { scope, method: "POST", body });
   updateMealPreparations = (scope: Scope, id: string, preparations: MealPreparation[]) =>
     this.http.request<MealService>(`meal-services/${encodeURIComponent(id)}/`, { scope, method: "PATCH", body: { preparations } });
+  recordMealAction = (scope: Scope, id: string, action: MealAction, school: string, occurredAt?: string) =>
+    this.http.request<MealService>(`meal-services/${encodeURIComponent(id)}/${action}/`, {
+      scope, method: "POST", body: { school, occurred_at: occurredAt }, replay: Boolean(occurredAt),
+    });
   report = (scope: Scope, query: Query, file_format:"pdf"|"csv", signal?: AbortSignal) => this.http.request<ArrayBuffer>("analytics/reports/export/", {scope,signal,binary:true,timeout:30000,query:{...query,file_format}});
   conversations = (scope: Scope, signal: AbortSignal) => this.all(
     () => this.http.request<Page<Conversation>>("ai/conversations/", { scope, signal }), { scope, signal });

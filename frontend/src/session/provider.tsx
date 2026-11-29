@@ -16,7 +16,7 @@ const tokens = new SessionTokens({
     ? SecureStore.setItemAsync(refreshKey, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY })
     : SecureStore.deleteItemAsync(refreshKey),
 });
-function getApiBase() {
+export function getApiBase() {
   const host = Platform.OS === "android" ? "10.0.2.2" : "127.0.0.1";
   const fallback = __DEV__ ? `http://${host}:8000/api/v1` : undefined;
   return apiBase(process.env.EXPO_PUBLIC_API_URL || fallback, __DEV__);
@@ -158,9 +158,8 @@ export function SessionProvider({children}:{children:ReactNode}) {
         }
         const workspace = organization && member
           ? {...(same ? {key:previous.key,cache:previous.cache,scope:previous.scope} :
-              {key:`${me.user.id}:${organization.id}:${school?.id??""}:${run}`,cache:new Map<string,unknown>(),scope:{organization:organization.id,signal:tenantAbort.current?.signal},
-                storagePrefix:storagePrefix(organization,school,member)}),
-              organization,member,schools,school}
+              {key:`${me.user.id}:${organization.id}:${school?.id??""}:${run}`,cache:new Map<string,unknown>(),scope:{organization:organization.id,signal:tenantAbort.current?.signal}}),
+              organization,member,schools,school,storagePrefix:storagePrefix(organization,school,member)}
           : null;
         if (workspace?.school) savePreference(me.user.id,{organization:workspace.organization.id,school:workspace.school.id});
         const lostAccess = Boolean(pref.organization && organization?.id !== pref.organization || pref.school && school?.id !== pref.school);

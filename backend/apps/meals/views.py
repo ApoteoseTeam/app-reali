@@ -128,29 +128,39 @@ class MealServiceViewSet(mixins.DestroyModelMixin, ScopedMealViewSet):
     def start(self, request, pk=None):
         member = meal_scope(request, "prepare")
         data = validated(s.StartMealSerializer, request.data)
-        meal = start_preparation(member, pk, data.get("estimated_plates_per_entry"))
+        meal = start_preparation(
+            member,
+            pk,
+            data.get("estimated_plates_per_entry"),
+            occurred_at=data.get("occurred_at"),
+            school=data.get("school"),
+        )
         return Response(
             s.StartedMealSerializer(meal, context=self.get_serializer_context()).data
         )
 
     @extend_schema(
         parameters=[ORGANIZATION_HEADER],
-        request=None,
+        request=s.MealOperationSerializer,
         responses=s.MealServiceSerializer,
     )
     @action(detail=True, methods=["post"], url_path="start-serving")
     def start_serving(self, request, pk=None):
-        meal = start_serving(meal_scope(request, "prepare"), pk)
+        member = meal_scope(request, "prepare")
+        data = validated(s.MealOperationSerializer, request.data)
+        meal = start_serving(member, pk, **data)
         return Response(self.get_serializer(meal).data)
 
     @extend_schema(
         parameters=[ORGANIZATION_HEADER],
-        request=None,
+        request=s.MealOperationSerializer,
         responses=s.MealServiceSerializer,
     )
     @action(detail=True, methods=["post"])
     def finish(self, request, pk=None):
-        meal = finish_service(meal_scope(request, "prepare"), pk)
+        member = meal_scope(request, "prepare")
+        data = validated(s.MealOperationSerializer, request.data)
+        meal = finish_service(member, pk, **data)
         return Response(self.get_serializer(meal).data)
 
     @extend_schema(

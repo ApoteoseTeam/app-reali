@@ -171,7 +171,19 @@ class StartedMealSerializer(MealServiceSerializer):
         )
 
 
-class StartMealSerializer(serializers.Serializer):
+class MealOperationSerializer(serializers.Serializer):
+    school = serializers.UUIDField(required=False)
+    occurred_at = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs):
+        if "occurred_at" in attrs and "school" not in attrs:
+            raise serializers.ValidationError(
+                {"school": "Informe a escola da operação."}
+            )
+        return attrs
+
+
+class StartMealSerializer(MealOperationSerializer):
     estimated_plates_per_entry = serializers.DecimalField(
         max_digits=6,
         decimal_places=3,

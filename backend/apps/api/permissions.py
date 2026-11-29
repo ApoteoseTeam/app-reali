@@ -17,6 +17,7 @@ ROLE_PERMISSIONS = {
     "rebuild_metrics": MANAGEMENT_ROLES,
     "analytics_reports": FULL_REPORT_ROLES,
     "prepare": KITCHEN_ROLES,
+    "prepare_offline": KITCHEN_ROLES,
     "forecast": FULL_REPORT_ROLES | {Role.COOK},
     "meal_history": FULL_REPORT_ROLES | {Role.COOK},
     "raw_counts": FULL_REPORT_ROLES,

@@ -109,6 +109,66 @@ test('o inventário lê a data gravada e fica restrito à sessão, escola e perm
     'dashboard/2026-11-29', 'meal-services/2026-11-23',
     'history/2026-11-23/2026-11-29/LUNCH', 'history/2026-11-23/2026-11-29/DINNER',
   ]) assert.ok(afterPruning.has(key), key);
+
+  const kitchen = loadModule('../src/offline/mealQueue.ts', {});
+  const queue = kitchen.mealQueueKey('https://reali.example/api/v1', 1, 'org', '100%_A');
+  const other = kitchen.mealQueueKey('https://reali.example/api/v1', 2, 'org', '100%_A');
+  await offlineStore.write(queue + 'meal/start', { action: 'start' });
+  await offlineStore.write(queue + 'meal/finish', { action: 'finish', confirmed: 'FINISHED' });
+  await offlineStore.write(other + 'meal/start', { action: 'finish' });
+  await offlineStore.clear();
+  assert.deepEqual(await offlineStore.entries(active), []);
+  assert.deepEqual(await offlineStore.records(queue), [{ action: 'start' }]);
+  assert.deepEqual(await offlineStore.records(other), [{ action: 'finish' }]);
+});
+
+test('a cozinha registra as etapas sem rede e sincroniza em ordem sem reenviar confirmações', async () => {
+  const { mealOperationState, flushMealQueue, mealActions } = loadModule('../src/offline/mealQueue.ts', {});
+  const step = (mealId, action) => ({ mealId, action, occurredAt: '2026-11-29T12:00:00Z' });
+  const queue = [step('meal', 'finish'), step('meal', 'start'), step('meal', 'start-serving')];
+  assert.equal(mealOperationState('PLANNED', queue.slice(1, 2)).action, 'start-serving');
+  assert.deepEqual(mealOperationState('PLANNED', queue), {
+    status: 'FINISHED', pending: 3, conflict: undefined, action: undefined,
+  });
+  let online = false;
+  const calls = [];
+  const send = async event => {
+    calls.push(event.action);
+    if (!online) throw new Error('offline');
+    return mealActions[event.action].to;
+  };
+  const save = async event => { queue[queue.findIndex(item => item.action === event.action)] = event; };
+  await flushMealQueue(queue, send, save, () => undefined, () => true);
+  assert.equal(queue.filter(item => item.confirmed).length, 0);
+  online = true;
+  await flushMealQueue(queue, send, save, () => undefined, () => true);
+  await flushMealQueue(queue, send, save, () => undefined, () => true);
+  assert.deepEqual(calls, ['start', 'start', 'start-serving', 'finish']);
+  assert.equal(mealOperationState('PLANNED', queue).status, 'FINISHED');
+  assert.equal(mealOperationState('PLANNED', queue).pending, 0);
+  assert.equal(mealOperationState('CANCELLED', queue).status, 'CANCELLED');
+});
+
+test('um conflito para somente as próximas etapas da mesma refeição', async () => {
+  const { flushMealQueue, mealOperationState } = loadModule('../src/offline/mealQueue.ts', {});
+  const queue = [
+    { mealId: 'first', action: 'start' },
+    { mealId: 'first', action: 'start-serving' },
+    { mealId: 'second', action: 'start' },
+  ];
+  const calls = [];
+  await flushMealQueue(queue, async entry => {
+    calls.push([entry.mealId, entry.action]);
+    if (entry.mealId === 'first') throw new Error('O serviço foi cancelado.');
+    return 'PREPARING';
+  }, async entry => {
+    queue[queue.findIndex(item => item.mealId === entry.mealId && item.action === entry.action)] = entry;
+  }, error => error.message, () => true);
+  assert.deepEqual(calls, [['first', 'start'], ['second', 'start']]);
+  const current = mealOperationState('PLANNED', queue.filter(entry => entry.mealId === 'first'));
+  assert.equal(current.action, undefined);
+  assert.equal(current.pending, 2);
+  assert.equal(current.conflict.error, 'O serviço foi cancelado.');
 });
 
 test('o cofre restaura o vínculo local sem rede, preserva na rotação e troca no novo login', async () => {

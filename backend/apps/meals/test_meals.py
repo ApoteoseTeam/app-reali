@@ -237,6 +237,70 @@ def test_manager_publishes_preparations_for_assigned_cook(site):
     )
 
 
+def test_recorded_kitchen_operations_preserve_times_and_replay_safely(site):
+    org, school, branch, _, director, cook, *_rest, at = site
+    meal = service(school, at)
+    client = human(cook, org)
+    me = client.get(BASE + "auth/me/").data
+    assert "prepare_offline" in me["memberships"][0]["capabilities"]
+    path = f"{MEALS}{meal.pk}/"
+    events = {
+        "start": at - timedelta(minutes=45),
+        "start-serving": at - timedelta(minutes=30),
+        "finish": at - timedelta(minutes=15),
+    }
+
+    def action(step, *, occurred_at=None, school_id=school.pk, sender=client):
+        return sender.post(
+            f"{path}{step}/",
+            {
+                "school": str(school_id),
+                "occurred_at": (occurred_at or events[step]).isoformat(),
+            },
+            format="json",
+        )
+
+    assert action("finish").status_code == 409
+    assert action("start", school_id=branch.pk).status_code == 404
+    assert action("start", occurred_at=at + timedelta(minutes=1)).status_code == 409
+    assert (
+        client.post(
+            path + "start/", {"occurred_at": events["start"].isoformat()}, format="json"
+        ).status_code
+        == 400
+    )
+    started = action("start")
+    assert started.status_code == 200, started.data
+    assert (
+        AttendanceSnapshot.objects.get(meal_service=meal).reference_time
+        == events["start"]
+    )
+    reversed_time = action(
+        "start-serving", occurred_at=events["start"] - timedelta(minutes=1)
+    )
+    assert reversed_time.status_code == 409
+    assert reversed_time.data["code"] == "INVALID_OPERATION_TIME"
+    for step in ("start-serving", "finish"):
+        response = action(step)
+        assert response.status_code == 200, response.data
+
+    for step in events:
+        replay = action(step)
+        assert replay.status_code == 200, replay.data
+        assert replay.data["status"] == "FINISHED"
+    assert action("start", sender=human(director, org)).status_code == 409
+    meal.refresh_from_db()
+    assert meal.preparation_started_at == events["start"]
+    assert meal.serving_started_at == events["start-serving"]
+    assert meal.finished_at == events["finish"]
+    for event in (
+        "MEAL_PREPARATION_STARTED",
+        "MEAL_SERVING_STARTED",
+        "MEAL_SERVICE_FINISHED",
+    ):
+        assert AuditLog.objects.filter(action=event).count() == 1
+
+
 def test_schedules_generate_stable_service_and_respect_exceptions(site):
     org, school, _, _, director, _, *_rest, at = site
     client = human(director, org)

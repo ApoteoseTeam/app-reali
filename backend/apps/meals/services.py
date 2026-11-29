@@ -338,21 +338,52 @@ def transition(meal, expected, next_status):
     meal.status = next_status
 
 
+def operation_time(meal, actor, occurred_at, school, step, previous_at=None):
+    if school is not None and school != meal.school_id:
+        raise NotFound("O serviço não pertence à escola desta operação.")
+    now = timezone.now()
+    if occurred_at is None:
+        return now, False
+    replayed = (
+        getattr(meal, f"{step}_at") == occurred_at
+        and getattr(meal, f"{step}_by_id") == actor.user_id
+    )
+    if replayed:
+        return occurred_at, True
+    if occurred_at > now or timezone.localdate(occurred_at) < meal.date:
+        raise MealConflict(
+            "INVALID_OPERATION_TIME",
+            "O horário registrado está fora do período válido da refeição.",
+        )
+    if previous_at is not None and occurred_at < previous_at:
+        raise MealConflict(
+            "INVALID_OPERATION_TIME",
+            "O horário registrado é anterior à etapa anterior.",
+        )
+    return occurred_at, False
+
+
 @transaction.atomic
-def start_preparation(actor, meal_id, override_rate=None):
+def start_preparation(
+    actor, meal_id, override_rate=None, *, occurred_at=None, school=None
+):
     actor = lock_actor(actor, "prepare")
     if override_rate is not None:
         require_role(actor, "manage_meals")
     meal = locked_model(MealService, actor, meal_id)
     active_school(actor, meal.school_id)
-    if meal.status == MealService.Status.PREPARING:
+    now, replayed = operation_time(
+        meal, actor, occurred_at, school, "preparation_started"
+    )
+    if replayed or (
+        occurred_at is None and meal.status == MealService.Status.PREPARING
+    ):
         if not hasattr(meal, "attendance_snapshot") or not hasattr(meal, "forecast"):
             raise MealConflict(
                 "LEGACY_PREPARATION_INCOMPLETE",
                 "O preparo existente não possui snapshot e previsão consistentes.",
             )
         return meal
-    now = timezone.now()
     if meal.date > timezone.localdate(now):
         raise MealConflict(
             "SERVICE_DATE_IN_FUTURE",
@@ -414,12 +445,17 @@ def start_preparation(actor, meal_id, override_rate=None):
 
 
 @transaction.atomic
-def start_serving(actor, meal_id):
+def start_serving(actor, meal_id, *, occurred_at=None, school=None):
     actor = lock_actor(actor, "prepare")
     meal = locked_model(MealService, actor, meal_id)
     active_school(actor, meal.school_id)
+    recorded, replayed = operation_time(
+        meal, actor, occurred_at, school, "serving_started", meal.preparation_started_at
+    )
+    if replayed:
+        return meal
     transition(meal, MealService.Status.PREPARING, MealService.Status.SERVING)
-    meal.serving_started_at = timezone.now()
+    meal.serving_started_at = recorded
     meal.serving_started_by = actor.user
     meal.save(
         update_fields=[
@@ -441,12 +477,17 @@ def start_serving(actor, meal_id):
 
 
 @transaction.atomic
-def finish_service(actor, meal_id):
+def finish_service(actor, meal_id, *, occurred_at=None, school=None):
     actor = lock_actor(actor, "prepare")
     meal = locked_model(MealService, actor, meal_id)
     active_school(actor, meal.school_id)
+    recorded, replayed = operation_time(
+        meal, actor, occurred_at, school, "finished", meal.serving_started_at
+    )
+    if replayed:
+        return meal
     transition(meal, MealService.Status.SERVING, MealService.Status.FINISHED)
-    meal.finished_at = timezone.now()
+    meal.finished_at = recorded
     meal.finished_by = actor.user
     quality, observations = DataQuality.UNAVAILABLE, []
     if meal.serving_started_at is not None:

@@ -27,7 +27,10 @@ async function open() {
 }
 
 function database() {
-  opening ??= open();
+  opening ??= open().catch(error => {
+    opening = undefined;
+    throw error;
+  });
   return opening;
 }
 
@@ -42,6 +45,12 @@ export const offlineStore = {
       'SELECT substr(key, length(?) + 1) AS key, written FROM offline WHERE substr(key, 1, length(?)) = ? ORDER BY written DESC, key DESC',
       prefix, prefix, prefix,
     );
+  },
+  async records<T>(prefix: string): Promise<T[]> {
+    const rows = await (await database()).getAllAsync<{ payload: string }>(
+      'SELECT payload FROM offline WHERE substr(key, 1, length(?)) = ?', prefix, prefix,
+    );
+    return rows.map(row => JSON.parse(row.payload) as T);
   },
   async write(key: string, value: unknown, prefix?: string) {
     const db = await database();
@@ -69,5 +78,9 @@ export const offlineStore = {
     }
   },
   async remove(key: string) { await (await database()).runAsync('DELETE FROM offline WHERE key = ?', key); },
-  async clear() { await (await database()).runAsync('DELETE FROM offline'); },
+  async clear() {
+    await (await database()).runAsync(
+      "DELETE FROM offline WHERE key NOT LIKE 'meal-queue:%' OR json_extract(payload, '$.confirmed') IS NOT NULL",
+    );
+  },
 };

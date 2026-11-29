@@ -13,6 +13,7 @@ import { offlineStore } from './offline/storage';
 import { colors } from './theme/colors';
 import { SafeModal } from './components/SafeModal/SafeModal';
 import { useRemote } from './hooks/useRemote';
+import { useMealOperations } from './hooks/useMealOperations';
 import { dateLabel, dateTimeLabel, localDate } from './services/dates';
 import TelaInicial from './screens/TelaInicial/TelaInicial';
 import Cardapio from './screens/Cardapio/Cardapio';
@@ -37,6 +38,7 @@ function SignedIn() {
   const [prepared, setPrepared] = useState<{ verifiedAt: number; complete: boolean }>();
   const [inventory, setInventory] = useState<Inventory>();
   const { me, workspace, selecting, offline, verifiedAt, can } = useSession();
+  const mealOperations = useMealOperations();
 
   // Permissões
   const canOpenMenu =
@@ -180,7 +182,7 @@ function SignedIn() {
   }
 
   if (screen === 'cardapio') {
-    return withTabs(<Cardapio offlinePeriods={periods} />);
+    return withTabs(<Cardapio offlinePeriods={periods} operations={mealOperations} />);
   }
 
   if (screen === 'historico') {

@@ -2,6 +2,8 @@
 
 ## Usar a escola sem conexão
 
+Em **Cardápio**, a cozinha pode iniciar o preparo, iniciar a distribuição e finalizar uma refeição já baixada. O app móvel guarda essas etapas com seus horários, indica quais estão pendentes e as envia em ordem quando a conexão e a sessão voltarem. Se precisar entrar de novo, use a mesma conta e escola para retomar o envio. Se o servidor recusar uma etapa, o Cardápio mostra o motivo e as opções para tentar novamente ou descartar as pendências conflitantes da refeição.
+
 Em **Perfil → Acesso offline**, confira a data e o horário de validade, a última atualização no aparelho e os períodos salvos de cada tela. Sem conexão, as consultas podem abrir o último período baixado mesmo após a virada do dia, da semana ou do mês. Os seletores de período oferecem as cópias disponíveis no aparelho.
 
 Entre uma vez com internet, selecione a escola e confira em **Perfil** quando os dados estiverem preparados para uso offline. A build nativa prepara os dados disponíveis do dia no painel, da semana no cardápio e no histórico, e do mês nos relatórios, de acordo com as permissões da conta. Outros períodos consultados também podem ficar salvos. A cópia é criptografada com SQLCipher e pode ser reaberta sem rede por até 48 horas da última verificação online. Sair da conta limpa a cópia local.
