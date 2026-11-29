@@ -1,5 +1,6 @@
 import { Image, ScrollView, Text, View } from 'react-native';
 import { Card } from '../../components/Card/Card';
+import { ImagemRefeicao } from '../../components/ImagemRefeicao/ImagemRefeicao';
 import { styles } from './styles';
 
 type HomeCozinhaProps = {
@@ -51,12 +52,7 @@ export default function HomeCozinha({
                         Preparar comida para {totalPlanejado?.toLocaleString('pt-BR') ?? '—'} alunos
                     </Text>}
 
-                    <Image
-                        source={require('../../assets/pratos-de-comida.jpg')} //alterar foto posteriomente, e adicionar fotos variaveis pelo turno e dia da semana
-                        style={styles.photo}
-                        resizeMode="cover"
-                        accessible={false}
-                    />
+                    <ImagemRefeicao style={styles.photo} />
                 </Card>
             </ScrollView>
         </View>
