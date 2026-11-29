@@ -1,8 +1,10 @@
 
 import { StyleSheet } from 'react-native';
 import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
 
 const azulGestao = '#102B53';
+
 
 export const styles = StyleSheet.create({
     screen: {
@@ -103,6 +105,12 @@ export const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
     },
 
+        buttonText: {
+            color: '#ffffff',
+            fontSize: typography.sizes.body,
+            fontWeight: typography.weights.bold,
+        },
+
     secondaryText: {
         color: azulGestao,
     },
@@ -176,11 +184,6 @@ export const styles = StyleSheet.create({
         fontWeight: '700',
     },
 
-    footer: {
-        flexDirection: 'row',
-        paddingHorizontal: 8,
-        backgroundColor: azulGestao,
-    },
 
     tab: {
         flex: 1,

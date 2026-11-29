@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { mealTypes, type MealStatus, type MealType } from '../../api/reali';
-import { BottomTabs } from '../../components/BottomTabs/BottomTabs';
 import { Button } from '../../components/Button/Button';
 import { Card } from '../../components/Card/Card';
 import { Header } from '../../components/header/header';
@@ -25,15 +24,9 @@ const statuses: Record<MealStatus, string> = {
     CANCELLED: 'Cancelada',
 };
 
-type Props = {
-    onInicioPress: () => void;
-    onRelatoriosPress?: () => void;
-    onCardapioPress?: () => void;
-};
-
 const quantity = (value: number | null) => value?.toLocaleString('pt-BR') ?? '—';
 
-export default function Historico({ onInicioPress, onRelatoriosPress, onCardapioPress }: Props) {
+export default function Historico() {
     const { workspace, can, offline } = useSession();
     const scope = workspace?.scope;
     const school = workspace?.school;
@@ -102,7 +95,7 @@ export default function Historico({ onInicioPress, onRelatoriosPress, onCardapio
 
     return (
         <View style={styles.container}>
-            <Header name="Histórico de refeições" right={null} titleStyle={styles.headerTitle} />
+            <Header name="Histórico de refeições" right={null} titleStyle={styles.headerTitle} containerStyle={styles.header} />
             <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
                 {school && <Text style={styles.school}>{school.name}</Text>}
 
@@ -148,10 +141,6 @@ export default function Historico({ onInicioPress, onRelatoriosPress, onCardapio
                     {exportError && <Text accessibilityRole="alert" style={styles.message}>{exportError}</Text>}
                 </> : <Text style={styles.message}>Nenhuma escola selecionada para consultar o histórico.</Text>}
             </ScrollView>
-
-            <BottomTabs activeTab="historico" showRelatorios={Boolean(onRelatoriosPress)} showHistorico showPerfil={false}
-                onHomePress={onInicioPress} onRelatoriosPress={onRelatoriosPress}
-                onCardapiosPress={onCardapioPress} />
         </View>
     );
 }

@@ -1,8 +1,7 @@
 
 import { useEffect, useState, useRef } from 'react';
-import { Platform, ScrollView, Text, View, Pressable } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { SafeModal } from '../../components/SafeModal/SafeModal';
-import { ClipboardList, History, House, TrendingUp } from 'lucide-react-native';
 
 import { BarList } from '../../components/BarList/BarList';
 import { Button } from '../../components/Button/Button';
@@ -23,20 +22,7 @@ import { dateLabel, localDate, monthRange } from '../../services/dates';
 import { prepararArquivoPdf, type CanalRelatorio } from '../../services/reportPdf';
 import { styles } from './styles';
 
-type FormularioResumoProps = {
-    onInicioPress?: () => void;
-    onRelatoriosPress?: () => void;
-    onCardapioPress?: () => void;
-    onHistoricoPress?: () => void;
-};
-
-export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapioPress, onHistoricoPress }: FormularioResumoProps = {}) {
-    const abas = [
-        { titulo: 'Início', Icone: House, onPress: onInicioPress },
-        { titulo: 'Relatórios', Icone: TrendingUp, ativa: true, onPress: onRelatoriosPress },
-        { titulo: 'Cardápio', Icone: ClipboardList, onPress: onCardapioPress },
-        { titulo: 'Histórico', Icone: History, onPress: onHistoricoPress },
-    ];
+export default function Relatorio() {
 
     const [modo, setModo] = useState('Mensal');
     const { workspace, can, offline } = useSession();
@@ -308,6 +294,7 @@ export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapio
                 />
 
                 <Button
+                    textStyle={styles.buttonText}
                     label="Baixar PDF"
                     accessibilityRole="button"
                     disabled={!podeExportar}
@@ -343,24 +330,6 @@ export default function Relatorio({ onInicioPress, onRelatoriosPress, onCardapio
                     />
                 )}
             </SafeModal>
-            <View style={styles.footer}>
-                {abas.filter(aba => aba.ativa || aba.onPress).map(({ titulo, Icone, ativa, onPress }) => {
-                    const cor = ativa ? '#C8DFB9' : '#FFFFFF';  // adicionar navegação entre os icones do rodape
-
-                    return (
-                        <Pressable
-                            key={titulo}
-                            accessibilityRole="tab"
-                            accessibilityState={{ selected: !!ativa }}
-                            onPress={onPress}
-                            style={styles.tab}
-                        >
-                            <Icone color={cor} size={22} />
-                            <Text style={[styles.tabText, { color: cor }]}>{titulo}</Text>
-                        </Pressable>
-                    );
-                })}
-            </View>
         </View>
     );
 }

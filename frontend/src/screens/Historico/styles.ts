@@ -2,10 +2,12 @@ import { StyleSheet } from 'react-native';
 import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 
+const azul = '#102B53';
+
 export const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.background,
+        backgroundColor: colors.textSecondary,
     },
     scroll: {
         flex: 1,
@@ -17,6 +19,15 @@ export const styles = StyleSheet.create({
         padding: spacing.md,
         gap: spacing.sm,
     },
+
+        header: {
+        minHeight: 56,
+        paddingHorizontal: 16,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: azul,
+    },
+
     headerTitle: {
         color: colors.white,
         fontSize: 20,
@@ -24,7 +35,7 @@ export const styles = StyleSheet.create({
     },
     school: {
         fontSize: 14,
-        color: colors.secondary,
+        color: azul,
         marginBottom: spacing.xs,
     },
     indicators: {

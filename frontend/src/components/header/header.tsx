@@ -11,13 +11,14 @@ type HeaderProps = {
   name: string;
   left?: ReactNode;
   right?: ReactNode;
+  titleContent?: ReactNode
   containerStyle?: StyleProp<ViewStyle>;
   titleStyle?: StyleProp<TextStyle>;
 };
 
-export function Header({ name, left, right, containerStyle, titleStyle }: HeaderProps) {
+export function Header({ name, left, right, containerStyle, titleStyle, titleContent }: HeaderProps) {
 
-  const title = (
+  const title = titleContent ??(
     <Text accessibilityRole="header" style={titleStyle ?? style.pagename}>{name}</Text>
   )
 

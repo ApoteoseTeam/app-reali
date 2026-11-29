@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { ArrowLeft, History, Plus, Send, Settings, Square } from 'lucide-react-native';
 
 import type { ChatSource, Conversation } from '../../api/reali';
@@ -90,6 +90,14 @@ function ChatSession({ conversation, onVoltar, onSettings, localOnly, onHistory,
     return (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <Header name="RealInova" containerStyle={styles.header} titleStyle={styles.headerTitle}
+                titleContent={
+                    <Image
+                        source={require('../../assets/reallnova_att.png')}
+                        style={styles.chatbotLogo}
+                        resizeMode="contain"
+                        accessibilityLabel="RealInova"
+                    />
+                }
                 left={<HeaderAction icon={ArrowLeft} label="Voltar" onPress={onVoltar} />}
                 right={<View style={styles.headerActions}>
                     {!offline && !local && workspace && <HeaderAction icon={History} label="Conversas anteriores" onPress={onHistory} disabled={chat.sending} />}
@@ -137,11 +145,19 @@ function ChatSession({ conversation, onVoltar, onSettings, localOnly, onHistory,
                     />
                 ))}
                 {chat.sending && <Loading label="RealInova está respondendo…" />}
-                {chat.loadError && <>
-                    <Text accessibilityRole="alert" style={styles.status}>{chat.loadError}</Text>
-                    <Button label="Atualizar conversa" onPress={() => void chat.reload()} />
-                </>}
-                {chat.sendError && <Text accessibilityRole="alert" style={styles.status}>{chat.sendError}</Text>}
+                {chat.loadError ? (
+                    <>
+                        <Text accessibilityRole="alert" style={styles.status}>
+                            {chat.loadError}
+                        </Text>
+                        <Button label="Atualizar conversa" onPress={() => void chat.reload()} />
+                    </>
+                ) : null}
+                {chat.sendError ? (
+                    <Text accessibilityRole="alert" style={styles.status}>
+                        {chat.sendError}
+                    </Text>
+                ) : null}
                 {archived && <Text style={styles.status}>Conversa arquivada. Abra uma nova conversa para continuar.</Text>}
                 {!local && !workspace && <Text style={styles.status}>O RealInova precisa de acesso a uma instituição.</Text>}
             </ScrollView>
@@ -221,13 +237,20 @@ function ConversationHistory({ onBack, onNewChat, onSelect }: {
             <ScrollView style={styles.conversation} contentContainerStyle={styles.conversationContent}>
                 {!scope && <Text style={styles.status}>Vincule uma instituição para consultar suas conversas.</Text>}
                 {scope && !conversations && !error && <Loading label="Carregando conversas…" />}
-                {error && <>
-                    <Text accessibilityRole="alert" style={styles.status}>{error}</Text>
-                    <Button label="Tentar novamente" onPress={() => {
-                        setError('');
-                        setAttempt(current => current + 1);
-                    }} />
-                </>}
+                {error ? (
+                    <>
+                        <Text accessibilityRole="alert" style={styles.status}>
+                            {error}
+                        </Text>
+                        <Button
+                            label="Tentar novamente"
+                            onPress={() => {
+                                setError('');
+                                setAttempt(current => current + 1);
+                            }}
+                        />
+                    </>
+                ) : null}
                 {conversations?.length === 0 && <Text style={styles.status}>Nenhuma conversa salva neste contexto.</Text>}
                 {conversations?.map(item => (
                     <Pressable key={item.id} style={styles.conversationItem} accessibilityRole="button" onPress={() => onSelect(item)}>
