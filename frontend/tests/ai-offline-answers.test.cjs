@@ -85,5 +85,14 @@ test('o chat offline lista preparações da escola e conserva as permissões da 
     assert.match((await ask('Quantos alunos vieram essa semana?', neverRead, workspace, Date.now() - 49 * 3600000)).content, /acesso offline válido/);
     assert.match((await ask('Quantos alunos vieram dia 28/11?', store)).content, /Informe um período válido/);
     assert.match((await ask('Quantos alunos únicos vieram?', neverRead)).content, /não permitem identificar/);
+    assert.deepEqual(await ask('Bom dia!', neverRead, null), {
+        content: 'Bom dia! Como posso ajudar você a usar o Reali?',
+    });
+    assert.deepEqual(await ask('Quem ganhou a Copa do Mundo de 2002?', neverRead, null), {
+        content: 'Posso ajudar com o app Reali. O que você quer fazer no aplicativo?',
+    });
+    assert.match((await ask('Onde vejo os períodos salvos para usar sem internet?', neverRead)).content, /Perfil → Acesso offline/);
+    assert.match((await ask('Em que o Reali ajuda a cozinha?', neverRead)).content, /preparo, a distribuição e a finalização/);
     assert.equal(await ask('Como planejar as porções da merenda?', neverRead), undefined);
+    assert.equal(await ask('Como exporto o PDF?', neverRead), undefined);
 });

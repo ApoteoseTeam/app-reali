@@ -55,7 +55,7 @@ export function useLocalChat(ready: boolean, workspace: Workspace | null, verifi
                         setMessages(items => items.map(item => item.id === replyId ? { ...item, content: value } : item));
                     }
                 })
-                : 'Para orientações gerais sem internet, instale o Llama nas configurações de Inteligência Artificial.');
+                : 'Para receber ajuda sobre o Reali sem internet, instale o Llama nas configurações de Inteligência Artificial.');
             if (controller.signal.aborted || running.current !== controller) return false;
             if (!query && ready) {
                 const assistant: LocalMessage = { role: 'assistant', content: reply };

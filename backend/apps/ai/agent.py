@@ -17,7 +17,9 @@ EXPLANATIONS = {
     "errors": "O MAE é a média dos erros absolutos dos serviços comparados, em pratos. O WAPE divide a soma desses erros pelo total de pratos servidos nos mesmos serviços. Com total servido zero, o WAPE fica indisponível.",
     "presence": "O Reali registra eventos de entrada. Os dados são insuficientes para contar alunos distintos presentes ou medir saídas.",
     "waste": "O Reali não mede sobras, peso ou desperdício de alimentos. A diferença entre previsão e pratos servidos é um desvio de previsão.",
-    "unavailable_domain": "Esse dado não está no Reali. Posso consultar entradas registradas, previsões e pratos servidos dentro do seu acesso.",
+    "greeting": "Olá! Como posso ajudar você a usar o Reali?",
+    "app_help": "No Reali, use Cardápio para ver as refeições e Perfil para conferir o acesso offline. No RealInova, pergunte sobre entradas, pratos servidos ou previsões da escola selecionada. Qual função você quer conhecer?",
+    "unavailable_domain": "Posso ajudar com o app Reali. O que você quer fazer no aplicativo?",
     "blocked": "O RealInova consulta indicadores autorizados. Comandos, credenciais e alterações de registros estão fora das operações disponíveis.",
     "clarify": "Qual indicador, escola ou período você quer consultar? Se for sobre um serviço, informe também o tipo de refeição.",
 }
@@ -34,10 +36,12 @@ QUALITY = {
 MEAL_LABELS = dict(MealService.MealType.choices)
 
 INSTRUCTIONS = """
-Você é RealInova, assistente de gestão de merenda. O backend escreve a resposta em português do Brasil.
+Você é RealInova, assistente do aplicativo Reali para gestão da alimentação escolar. O backend escreve em português do Brasil.
 Escolha ferramentas e devolva apenas um objeto JSON com mode e refs. Exemplo {"mode":"report","refs":[1]}.
 Modos: report, planning, absolute_error, forecast, quality, errors, presence, waste,
-unavailable_domain, blocked, clarify. Para explicações sem dados, use refs vazio.
+greeting, app_help, unavailable_domain, blocked, clarify. Para explicações sem dados, use refs vazio.
+Para saudações, use greeting. Para ajuda sobre o uso do Reali, use app_help.
+Para assuntos fora do Reali, use unavailable_domain com refs vazio e sem chamar ferramentas.
 Para números institucionais ou planejamento chame ferramentas. Use o menor período relevante,
 datas ISO locais, semana a partir de segunda e histórico apenas para interpretar a pergunta atual.
 Use UUID de escola ou serviço somente se conhecido. Na ausência de UUID, use o escopo já fixado.
@@ -72,6 +76,7 @@ def direct_intent(question):
                 return method, monday - timedelta(days=7), monday - timedelta(days=1)
             return method, monday, today
     for pattern, mode in (
+        (r"(?:bom dia|boa tarde|boa noite|oi|olá|ola)[?!.]*", "greeting"),
         (r"quantos alunos distintos (?:estavam|estão) presentes[?!.]?", "presence"),
         (r"quanto alimento foi desperdiçado[?!.]?", "waste"),
         (r"o que significa (?:um indicador )?provisório[?!.]?", "quality"),

@@ -19,6 +19,7 @@ const metricDetails: Record<Metric, { label: string; capability: string; source:
 };
 const unavailable = { content: 'O aparelho ainda não tem os dados solicitados para esse período. Conecte-se para atualizar os dados da escola.' };
 const expired = { content: 'Entre com uma conta da escola e com acesso offline válido para consultar os dados salvos.' };
+const redirectToApp = { content: 'Posso ajudar com o app Reali. O que você quer fazer no aplicativo?' };
 
 export function canReadSchoolOffline(workspace: Workspace | null, verifiedAt: number) {
     return Boolean(workspace?.school && workspace.storagePrefix && !workspace.scope.signal?.aborted
@@ -68,7 +69,21 @@ export async function answerSchoolOffline(
     question: string, workspace: Workspace | null, verifiedAt: number, reader: Reader, today = localDate(),
 ): Promise<Answer | undefined> {
     const text = question.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').trim();
-    if (/^(como|o que e|o que significa|por que|me explique|sugira|crie)\b/.test(text)) return;
+    if (/^(bom dia|boa tarde|boa noite|oi|ola)[?!.]*$/.test(text)) {
+        const greeting = text.replace(/[?!.]+$/, '');
+        const reply = greeting === 'ola' || greeting === 'oi' ? 'Olá' : greeting[0].toUpperCase() + greeting.slice(1);
+        return { content: `${reply}! Como posso ajudar você a usar o Reali?` };
+    }
+    const aboutApp = /\b(app|aplicativo|reali|realinova|offline|perfil|login|senha|cardapios?|merenda|cozinha|refeic(?:ao|oes)|previs(?:ao|oes)|preparo|distribuicao|historico|pdf|relatorios?|indicadores?|sincroniz(?:ar|acao)|dados salvos|periodos salvos|alimentacao escolar)\b/.test(text);
+    if (/\b(onde|como|ver|consultar)\b.*\bperiodos salvos\b/.test(text)) {
+        return { content: 'No Reali, abra Perfil → Acesso offline → Ver períodos salvos.' };
+    }
+    if (/\b(como|em que)\b.*\breali\b.*\bajuda(?:r)?\b.*\bcozinha\b/.test(text)) {
+        return { content: 'Em Cardápio, a cozinha consulta preparações e quantidades. Na mesma tela, pode registrar o preparo, a distribuição e a finalização da refeição.' };
+    }
+    if (/^(como|o que e|o que significa|por que|me explique|sugira|crie)\b/.test(text)) {
+        return aboutApp ? undefined : redirectToApp;
+    }
     const menu = /\bcardapios?\b|\bqual (?:e a |vai ser a )?merenda\b|\bo que (?:tem|vai ter) (?:de|no) almoco\b/.test(text);
     const presence = /\b(alunos? (?:unicos?|distintos?)|presenca individual|nomes? (?:dos|de) alunos|desperdicio|sobras|faltaram|saidas?|ausencias?)\b/.test(text);
     const metrics: Metric[] = [];
@@ -77,7 +92,9 @@ export async function answerSchoolOffline(
     if (/\bpratos?\b/.test(text) && /\b(servid[oa]s?|distribuid[oa]s?|entregues?)\b/.test(text)) {
         metrics.push('total_served_plates');
     }
-    if (!menu && !metrics.length && !presence && !/\b(relatorios?|indicadores?|dados da escola|contagens?|pratos?)\b/.test(text)) return;
+    if (!menu && !metrics.length && !presence && !/\b(relatorios?|indicadores?|dados da escola|contagens?|pratos?)\b/.test(text)) {
+        return aboutApp ? undefined : redirectToApp;
+    }
     if (presence) return { content: 'As cópias do Reali incluem contagens de entradas, pratos servidos, previsões e cardápios conforme o perfil. Elas não permitem identificar alunos únicos, ausências, saídas, nomes ou desperdício.' };
     if (!canReadSchoolOffline(workspace, verifiedAt)) return expired;
     if (/\b(outras? escolas?|todas as escolas|comparar escolas)\b/.test(text)) {
