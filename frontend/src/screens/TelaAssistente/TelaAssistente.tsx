@@ -22,6 +22,7 @@ const perguntasRapidas = [
     'Quantos pratos foram previstos hoje?',
 ];
 const perguntasLocais = ['Como planejar as porções da merenda?', 'O que é uma previsão de refeições?'];
+const perguntasSalvas = ['Quantos alunos vieram essa semana?', 'Quantos pratos foram servidos hoje?', 'Qual é o cardápio de hoje?'];
 
 const fontes: Record<string, string> = {
     STUDENT_COUNTS: 'Contagem de entradas',
@@ -32,6 +33,10 @@ const fontes: Record<string, string> = {
     PERIOD_COMPARISON: 'Comparação entre períodos',
     SCHOOL_PERFORMANCE: 'Indicadores da escola',
     SCHOOL_COMPARISON: 'Comparação entre escolas',
+    CACHED_STUDENT_COUNTS: 'Entradas salvas no aparelho',
+    CACHED_PLATE_COUNTS: 'Pratos servidos salvos no aparelho',
+    CACHED_FORECASTS: 'Previsões salvas no aparelho',
+    CACHED_MENU: 'Cardápio salvo no aparelho',
 };
 
 function sourceLabel({ ref, type, period }: ChatSource) {
@@ -111,20 +116,22 @@ function ChatSession({ conversation, onVoltar, onSettings, localOnly, onHistory,
                 onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
             >
                 <Text accessibilityLiveRegion="polite" style={styles.provider}>
-                    {local ? `No dispositivo · ${localModel.name}` : 'RealInova online'}
+                    {local ? (chat.model.status === 'ready' ? `No dispositivo · ${localModel.name}` : 'No dispositivo') : 'RealInova online'}
                 </Text>
                 {chat.fallback && <Text style={styles.status}>O serviço online ficou indisponível. Esta conversa continua no dispositivo.</Text>}
                 {offline && !local && <Text style={styles.status}>Conecte-se para usar o RealInova online ou escolha Offline nas configurações.</Text>}
                 {local && chat.model.status !== 'ready' && <Text accessibilityRole="alert" style={styles.status}>
-                    {chat.model.error ?? 'Instale o Llama nas configurações de Inteligência Artificial para conversar offline.'}
+                    {chat.canConsult ? 'Os dados salvos da escola podem ser consultados aqui. Instale o Llama para orientações gerais offline.'
+                        : chat.model.error ?? 'Instale o Llama nas configurações de Inteligência Artificial para conversar offline.'}
                 </Text>}
                 {(local || !conversation) && !chat.messages.length && !chat.sending && !chat.retry && (
                     <>
                         <ChatMessage remetente="assistente"
-                            mensagem={local ? 'Posso ajudar com orientações gerais sobre merenda. No modo local, os indicadores da escola ficam indisponíveis.'
+                            mensagem={local ? (chat.canConsult ? 'Posso consultar entradas, pratos servidos, previsões e cardápios salvos desta escola, conforme seu perfil.'
+                                : 'Posso ajudar com orientações gerais sobre merenda.')
                                 : 'Olá! Sou o RealInova. Posso ajudar a consultar contagens de entradas, pratos servidos e previsões de refeições.'} />
                         <View style={styles.suggestions}>
-                            {(local ? perguntasLocais : perguntasRapidas).map(pergunta => (
+                            {(local ? (chat.canConsult ? perguntasSalvas : perguntasLocais) : perguntasRapidas).map(pergunta => (
                                 <Button key={pergunta} label={pergunta} onPress={() => void send(pergunta)}
                                     disabled={!chat.canSend} style={styles.suggestionButton} textStyle={styles.suggestionText} />
                             ))}

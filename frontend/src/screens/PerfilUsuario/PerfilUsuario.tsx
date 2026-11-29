@@ -46,7 +46,7 @@ const Linha = ({ icone: Icone, texto, onPress }: LinhaProps) => {
 };
 
 const periodNames: Record<SavedPeriod['kind'], string> = {
-  dashboard: 'Painel', menu: 'Cardápio', menuMetrics: 'Previsão do cardápio',
+  dashboard: 'Painel', menu: 'Cardápio', menuMetrics: 'Previsão do cardápio', chatMetrics: 'Indicadores do RealInova',
   history: 'Histórico', report: 'Relatório mensal', mealMetrics: 'Relatório diário',
 };
 

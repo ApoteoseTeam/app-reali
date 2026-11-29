@@ -32,6 +32,8 @@ export type MealMetrics = Pick<Metrics, "total_forecast_plates" | "total_served_
   snapshot_entries: number | null;
 };
 export type Dashboard = Metrics & { reference_date: string; meal_services: MealMetrics[]; meal_services_truncated: boolean };
+export type DailyMetrics = Pick<Metrics, 'total_student_entries' | 'total_served_plates' | 'total_forecast_plates' | 'stale'>
+  & { school: string; reference_date: string; data_status: string | null };
 export type Summary = { summary: Metrics; previous: Metrics; period: Range; previous_period: Range; comparison: Partial<Record<keyof Metrics, number | null>> };
 export type Range = { start_date: string; end_date: string };
 export type ChatStatus = "PENDING" | "COMPLETED" | "FAILED";
@@ -77,6 +79,8 @@ export class RealiApi {
   organizations = (signal?: AbortSignal) => this.all<Organization>(() => this.http.request("organizations/", {signal}), {signal});
   schools = (scope: Scope) => this.all<School>(() => this.http.request("auth/me/schools/", {scope}), {scope});
   dashboard = (scope: Scope, query: Query, signal?: AbortSignal) => this.http.request<Dashboard>("analytics/dashboard/", {scope,query,signal});
+  dailyMetrics = (scope: Scope, query: Range & { school: string }, signal: AbortSignal) => this.all(
+    () => this.http.request<Page<DailyMetrics>>("analytics/daily/", { scope, query, signal }), { scope, signal });
   summary = (scope: Scope, query: Query, signal?: AbortSignal) => this.http.request<Summary>("analytics/organizations/summary/", {scope,query,signal});
   mealMetrics = (scope: Scope, query: Query, signal?: AbortSignal) => this.http.request<Page<MealMetrics>>("analytics/meal-services/", {scope,query,signal});
   mealServices = (scope: Scope, query: Range & { school: string }, signal: AbortSignal) => this.all(

@@ -74,7 +74,7 @@ export default function ConfiguracoesIA({ onBack, onLocalChat }: { onBack: () =>
                 <View style={styles.card}>
                     <Text accessibilityRole="header" style={styles.title}>Modelo local</Text>
                     <Text style={styles.text}>{localModel.name} · {modelSize}</Text>
-                    <Text accessibilityLiveRegion="polite" style={styles.text}>{statusNames[model.status]} · IA offline {ready ? 'disponível' : 'indisponível'}</Text>
+                    <Text accessibilityLiveRegion="polite" style={styles.text}>{statusNames[model.status]} · Llama para orientações {ready ? 'disponível' : 'indisponível'}</Text>
                     {(downloading || paused || model.status === 'verifying') && <>
                         <ProgressBar progress={model.progress} accessibilityLabel="Download do Llama" />
                         <Text style={styles.text}>{model.progress}%</Text>

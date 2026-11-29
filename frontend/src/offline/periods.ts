@@ -3,7 +3,7 @@ import { addDays, dateLabel, weekDays } from '../services/dates';
 
 export type OfflineEntry = { key: string; written: number };
 type DateRange = { start: string; end: string };
-type DailyPeriod = DateRange & ({ kind: 'dashboard' } | { kind: 'menu' } | { kind: 'menuMetrics' });
+type DailyPeriod = DateRange & ({ kind: 'dashboard' } | { kind: 'menu' } | { kind: 'menuMetrics' } | { kind: 'chatMetrics' });
 type HistoryPeriod = { kind: 'history'; start: string; end: string; mealType: MealType };
 type ReportPeriod = { kind: 'report' | 'mealMetrics'; month: string };
 export type SavedPeriod = OfflineEntry & (DailyPeriod | HistoryPeriod | ReportPeriod);
@@ -22,8 +22,8 @@ export function savedPeriods(entries: OfflineEntry[]): SavedPeriod[] {
     } else if ((section === 'dashboard' || section === 'meal-services') && !end && isDate(start)) {
       periods.push({ ...entry, kind: section === 'dashboard' ? 'dashboard' : 'menu',
         start, end: section === 'meal-services' ? addDays(start, 6) : start });
-    } else if (section === 'menu' && isDate(start) && isDate(end) && !mealType) {
-      periods.push({ ...entry, kind: 'menuMetrics', start, end });
+    } else if ((section === 'menu' || section === 'chat-metrics') && isDate(start) && isDate(end) && !mealType) {
+      periods.push({ ...entry, kind: section === 'menu' ? 'menuMetrics' : 'chatMetrics', start, end });
     } else if (section === 'history' && isDate(start) && isDate(end) && !extra.length
       && (mealType === 'BREAKFAST' || mealType === 'LUNCH' || mealType === 'SNACK' || mealType === 'DINNER')) {
       const week = `${weekDays(start)[0]}/${mealType}`;

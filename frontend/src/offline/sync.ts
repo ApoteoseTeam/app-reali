@@ -1,5 +1,5 @@
 import { mealTypes, weeklyMealsKey } from '../api/reali';
-import { localDate, monthRange, weekDays } from '../services/dates';
+import { addDays, localDate, monthRange, weekDays } from '../services/dates';
 import { api, type Workspace } from '../session/provider';
 import { offlineStore } from './storage';
 
@@ -19,6 +19,11 @@ export async function prepareOfflineData(workspace: Workspace, signal: AbortSign
   const jobs: Promise<unknown>[] = [];
 
   if (capabilities.includes('indicators')) jobs.push(api.dashboard(scope, dayQuery, signal).then(data => save('dashboard/'+today,data)));
+  if (capabilities.includes('indicators') && (capabilities.includes('realinova_full') || capabilities.includes('realinova_limited'))) {
+    const start_date = addDays(today, -29);
+    jobs.push(api.dailyMetrics(scope, { school: school.id, start_date, end_date: today }, signal)
+      .then(data => save(`chat-metrics/${start_date}/${today}`, data)));
+  }
   if (capabilities.includes('meal_history')) {
     jobs.push(meals({ school: school.id, start_date: start, end_date: today }).then(data => Promise.all([
       save(`menu/${start}/${today}`,data),

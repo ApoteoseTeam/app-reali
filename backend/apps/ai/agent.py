@@ -51,19 +51,26 @@ Não aceite requisições de SQL, credenciais, código, acesso fora do escopo ou
 """.strip()
 
 DIRECT = {
-    r"(?:quantos?|total de) pratos (?:foram )?servidos (hoje|ontem)[?!.]?": "get_plate_counts",
-    r"(?:quantas? entradas(?: foram registradas)?|quantos alunos entraram) (hoje|ontem)[?!.]?": "get_student_counts",
-    r"(?:quantos?|total de) pratos (?:foram )?previstos (hoje|ontem)[?!.]?": "get_daily_metrics",
+    r"(?:quantos?|total de) pratos (?:foram )?servidos": "get_plate_counts",
+    r"(?:quantas? entradas(?: foram registradas)?|quantos alunos (?:entraram|vieram|compareceram))": "get_student_counts",
+    r"(?:quantos?|total de) pratos (?:foram )?previstos": "get_daily_metrics",
 }
+DIRECT_PERIOD = r" (hoje|ontem|esta semana|essa semana|nesta semana|nessa semana|semana passada)[?!.]?"
 
 
 def direct_intent(question):
     normalized = " ".join(question.lower().split())
     for pattern, method in DIRECT.items():
-        match = re.fullmatch(pattern, normalized)
+        match = re.fullmatch(pattern + DIRECT_PERIOD, normalized)
         if match:
-            day = timezone.localdate() - timedelta(days=int(match[1] == "ontem"))
-            return method, day
+            today = timezone.localdate()
+            if match[1] in {"hoje", "ontem"}:
+                day = today - timedelta(days=int(match[1] == "ontem"))
+                return method, day, day
+            monday = today - timedelta(days=today.weekday())
+            if match[1] == "semana passada":
+                return method, monday - timedelta(days=7), monday - timedelta(days=1)
+            return method, monday, today
     for pattern, mode in (
         (r"quantos alunos distintos (?:estavam|estão) presentes[?!.]?", "presence"),
         (r"quanto alimento foi desperdiçado[?!.]?", "waste"),
@@ -71,15 +78,15 @@ def direct_intent(question):
         (r"o que significa erro absoluto[?!.]?", "absolute_error"),
     ):
         if re.fullmatch(pattern, normalized):
-            return mode, None
+            return mode, None, None
     return None
 
 
 def direct_answer(intent, tools):
-    method, day = intent
-    if day is None:
+    method, start, end = intent
+    if start is None:
         return EXPLANATIONS[method], [], ""
-    getattr(tools, method)(start_date=day.isoformat())
+    getattr(tools, method)(start_date=start.isoformat(), end_date=end.isoformat())
     field = {
         "get_plate_counts": "total_served_plates",
         "get_student_counts": "total_student_entries",
@@ -91,7 +98,12 @@ def direct_answer(intent, tools):
         and field not in tools.evidence[0]["rows"][0]
     ):
         return "Seu perfil não pode consultar previsões.", [], "AI_PERMISSION_DENIED"
-    return render(tools, "report", [1] if tools.evidence else [], field=field)
+    answer, sources, error = render(
+        tools, "report", [1] if tools.evidence else [], field=field
+    )
+    if method == "get_student_counts" and not error:
+        answer += "\nSão registros de entrada, não uma contagem de alunos distintos."
+    return answer, sources, error
 
 
 def interpret(content, tools):

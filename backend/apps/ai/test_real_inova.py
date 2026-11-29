@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.analytics.models import DailyMetrics
+from apps.analytics.services import rebuild_daily_metrics
 from apps.analytics.test_analytics import make_facts, membership
 from apps.analytics.test_analytics import site as site
 from apps.api.models import AuditLog
@@ -522,6 +523,30 @@ def test_prompt_manipulation_cannot_invent_sources_or_query_foreign_school(
         assert result.status_code == 200 and not result.json()["sources"]
         assert "500" not in result.json()["answer"]
     assert AIExecution.objects.filter(status="COMPLETED").count() == 5
+
+
+def test_weekly_entry_and_plate_questions_use_the_selected_school_without_a_model(
+    site, provider, monkeypatch
+):
+    make_facts(site)
+    rebuild_daily_metrics(site.school, site.day)
+    monday = site.day - timedelta(days=site.day.weekday())
+    sunday = monday + timedelta(days=6)
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: sunday)
+    cook = membership(site.school, "COOK")
+    for member in (site.director, cook):
+        for question, count in (
+            ("Quantos alunos vieram essa semana?", "entradas registradas 24"),
+            ("Quantos pratos foram servidos nesta semana?", "pratos servidos 30"),
+            ("Quantos pratos foram previstos esta semana?", "pratos previstos 30"),
+        ):
+            reply = ask(client_for(member), question, school_id=site.school.pk)
+            assert reply.status_code == 200, reply.data
+            data = reply.json()
+            assert count in data["answer"]
+            assert data["sources"][0]["period"]["start_date"] == monday.isoformat()
+            assert data["sources"][0]["period"]["end_date"] == sunday.isoformat()
+    assert provider.requests == []
 
 
 def test_tool_results_exclude_instructions_in_storage(site, provider):
