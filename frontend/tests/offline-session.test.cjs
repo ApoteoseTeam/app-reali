@@ -2,12 +2,14 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const ts = require('typescript');
-const { isOfflineLeaseValid, isTemporarilyUnavailable, offlineDataKey, offlineLease } = require('../src/offline/policy.ts');
+const { isOfflineLeaseValid, isTemporarilyUnavailable, offlineDataKey } = require('../src/offline/policy.ts');
 
 test('a autorização offline expira e a cópia local separa sessões, escolas e permissões', () => {
-  const now = 2 * offlineLease;
-  assert.equal(isOfflineLeaseValid(now - offlineLease + 1, now), true);
-  assert.equal(isOfflineLeaseValid(now - offlineLease, now), false);
+  const hour = 60 * 60 * 1000;
+  const now = 72 * hour;
+  assert.equal(isOfflineLeaseValid(now - 24 * hour, now), true);
+  assert.equal(isOfflineLeaseValid(now - 48 * hour + 1, now), true);
+  assert.equal(isOfflineLeaseValid(now - 48 * hour, now), false);
   assert.equal(isOfflineLeaseValid(now + 1, now), false);
   const key = offlineDataKey('a', 'org', 'escola', 'GESTOR', ['a', 'b']);
   assert.equal(key, offlineDataKey('a', 'org', 'escola', 'GESTOR', ['b', 'a']));
