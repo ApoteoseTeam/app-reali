@@ -9,7 +9,8 @@ import { Kpicard } from '../../components/KpiCard/KpiCard';
 import { PeriodSelector } from '../../components/PeriodSelector/PeriodSelector';
 import { Select } from '../../components/select/Select';
 import { useRemote } from '../../hooks/useRemote';
-import { addDays, dateLabel, localDate, weekDays } from '../../services/dates';
+import { adjacentSavedPeriods, selectSavedPeriod, type SavedPeriod } from '../../offline/periods';
+import { addDays, dateLabel, dateTimeLabel, localDate, weekDays } from '../../services/dates';
 import { prepararArquivoPdf } from '../../services/reportPdf';
 import { api, useSession } from '../../session/provider';
 import { colors } from '../../theme/colors';
@@ -26,7 +27,7 @@ const statuses: Record<MealStatus, string> = {
 
 const quantity = (value: number | null) => value?.toLocaleString('pt-BR') ?? '—';
 
-export default function Historico() {
+export default function Historico({ offlinePeriods }: { offlinePeriods?: SavedPeriod[] }) {
     const { workspace, can, offline } = useSession();
     const scope = workspace?.scope;
     const school = workspace?.school;
@@ -40,16 +41,20 @@ export default function Historico() {
     const earliestDate = workspace?.member.role === 'COOK' ? addDays(today, -29) : '1900-01-01';
     const referenceDate = selectedWeek ?? today;
     const week = weekDays(referenceDate < earliestDate ? earliestDate : referenceDate);
-    const start = week[0] < earliestDate ? earliestDate : week[0];
-    const end = week[6] > today ? today : week[6];
-    const canPrevious = start > earliestDate;
-    const canNext = end < today;
+    const savedWeeks = offline ? offlinePeriods?.filter(period => period.kind === 'history').filter(period => period.mealType === mealType) ?? [] : [];
+    const requestedWeek = selectedWeek && weekDays(selectedWeek)[0];
+    const savedWeek = selectSavedPeriod(savedWeeks, period => Boolean(requestedWeek) && weekDays(period.start)[0] === requestedWeek);
+    const adjacent = adjacentSavedPeriods(savedWeeks, savedWeek);
+    const start = savedWeek?.start ?? (week[0] < earliestDate ? earliestDate : week[0]);
+    const end = savedWeek?.end ?? (week[6] > today ? today : week[6]);
+    const canPrevious = offline ? Boolean(adjacent.previous) : start > earliestDate;
+    const canNext = offline ? Boolean(adjacent.next) : end < today;
     const canExport = !offline && can('analytics_reports');
     const period = `${dateLabel(start)} a ${dateLabel(end)}`;
     const query = { school: school?.id, meal_type: mealType, start_date: start, end_date: end };
-    const history = useRemote(`history/${start}/${end}/${mealType}`, signal => api.all(
+    const history = useRemote(savedWeek?.key ?? `history/${start}/${end}/${mealType}`, signal => api.all(
         () => api.mealMetrics(scope!, query, signal), { scope, signal }
-    ), Boolean(scope && school && can('meal_history')));
+    ), Boolean(scope && school && can('meal_history') && (!offline || offlinePeriods)));
 
     const meals = history.data ?? [];
     const activeMeals = meals.filter(meal => meal.status !== 'CANCELLED');
@@ -90,7 +95,7 @@ export default function Historico() {
     const changeWeek = (offset: number) => {
         if (exportController.current || (offset < 0 ? !canPrevious : !canNext)) return;
         setExportError('');
-        setSelectedWeek(addDays(week[0], offset * 7));
+        setSelectedWeek(offline ? (offset < 0 ? adjacent.previous : adjacent.next)?.start : addDays(week[0], offset * 7));
     };
 
     return (
@@ -112,13 +117,14 @@ export default function Historico() {
                         disablePrevious={!canPrevious || exporting} disableNext={!canNext || exporting}
                         labelAnterior="Semana anterior" labelProximo="Próxima semana" />
 
-                    {history.loading && <ActivityIndicator accessibilityLabel="Carregando histórico" color={colors.secondary} />}
+                    {((offline && !offlinePeriods) || history.loading) && <ActivityIndicator accessibilityLabel="Carregando histórico" color={colors.secondary} />}
                     {history.error && <>
                         <Text accessibilityRole="alert" style={styles.message}>{history.error.message}</Text>
-                        <Button label="Tentar novamente" onPress={history.refresh} />
+                        {!offline && <Button label="Tentar novamente" onPress={history.refresh} />}
                     </>}
 
                     {history.data && <>
+                        {savedWeek && <Text style={styles.message}>Salvo em {dateTimeLabel(savedWeek.written)}</Text>}
                         <View style={styles.indicators}>
                             <Kpicard variant="gestao" title="Dias com previsão" value={daysWithForecast.size} style={styles.indicator} />
                             <Kpicard variant="gestao" title="Dias com contagem de pratos" value={daysWithServed.size} style={styles.indicator} />

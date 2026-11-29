@@ -1,42 +1,44 @@
-import { View, Text } from "react-native"
-import { styles } from "./styles"
+import { Text, View } from 'react-native';
+
+import type { MealPreparation } from '../../api/reali';
+import { Button } from '../Button/Button';
+import { PreparationRow } from '../PreparationRow/PreparationRow';
+import { styles } from './styles';
 
 type Refeicao = {
-  nome: string
-  preparacoes: string[]
-}
+    id: string;
+    nome: string;
+    horario: string;
+    preparacoes: MealPreparation[];
+    planejamento?: number | null;
+    editar?: () => void;
+};
 
 type Props = {
-  dia: string
-  refeicoes: Refeicao[]
-  variante?: 'cozinha';
-  planejamento?: number;
-}
+    dia: string;
+    refeicoes: Refeicao[];
+};
 
-export const MenuDayCard = ({ dia, refeicoes, variante, planejamento }: Props) => {
-
-  if (variante === 'cozinha') {
-    const destaque = planejamento !== undefined;
-    const preparacoes = refeicoes
-      .flatMap((refeicao) => refeicao.preparacoes)
-      .join(', ');
-      
+export function MenuDayCard({ dia, refeicoes }: Props) {
     return (
-      <View style={[styles.container, destaque && styles.emphasis]}>
-        <Text style={[styles.day, destaque && styles.clearText]}>
-          {dia}
-        </Text>
-
-        <Text style={[styles.preparations, destaque && styles.clearText]}>
-          {preparacoes}
-        </Text>
-
-        <Text style={[styles.situation, destaque && styles.clearText]}>
-          {destaque
-            ? `Hoje · planejamento para ${planejamento.toLocaleString('pt-BR')} alunos`
-            : 'Presença do dia ainda não informada'}
-        </Text>
-      </View>
+        <View style={styles.container}>
+            <Text accessibilityRole="header" style={styles.day}>{dia}</Text>
+            {!refeicoes.length && <Text style={styles.situation}>Nenhuma refeição cadastrada.</Text>}
+            {refeicoes.map(({ id, nome, horario, preparacoes, planejamento, editar }) => (
+                <View key={id} style={styles.meal}>
+                    <PreparationRow
+                        refeicao={`${nome} · ${horario}`}
+                        preparacoes={preparacoes.map(({ name, quantity, unit }) =>
+                            `${name} · ${Number(quantity).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${unit}`)}
+                    />
+                    {!preparacoes.length && <Text style={styles.situation}>Preparações ainda não cadastradas.</Text>}
+                    {planejamento != null && (
+                        <Text style={styles.situation}>Previsão de {planejamento.toLocaleString('pt-BR')} pratos</Text>
+                    )}
+                    {editar && <Button label="Editar preparações" accessibilityLabel={`Editar preparações de ${nome}, ${dia}, ${horario}`}
+                        style={styles.edit} onPress={editar} />}
+                </View>
+            ))}
+        </View>
     );
-  }
 }

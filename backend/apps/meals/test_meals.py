@@ -169,6 +169,74 @@ def test_meal_management_slots_and_filters(site):
     assert AuditLog.objects.filter(action="MEAL_SERVICE_CREATED").count() == 2
 
 
+def test_manager_publishes_preparations_for_assigned_cook(site):
+    org, school, branch, _, director, cook, *_rest, at = site
+    manager = human(director, org)
+    kitchen = human(cook, org)
+    day = timezone.localdate(at)
+    preparations = [
+        {"name": " Arroz cozido ", "quantity": "2.5", "unit": " kg "},
+        {"name": "Feijão", "quantity": "3", "unit": "pacotes"},
+    ]
+    body = {
+        "school": str(school.pk),
+        "date": (day + timedelta(days=1)).isoformat(),
+        "meal_type": "LUNCH",
+        "scheduled_time": "11:30",
+        "preparations": preparations,
+    }
+    created = manager.post(MEALS, body, format="json")
+    assert created.status_code == 201, created.data
+    meal_path = f"{MEALS}{created.data['id']}/"
+    service(school, at, date=day - timedelta(days=1))
+    service(branch, at)
+    service(school, at)
+    response = kitchen.get(
+        MEALS, {"start_date": day, "end_date": day + timedelta(days=6)}
+    )
+    assert response.status_code == 200, response.data
+    assert response.data["count"] == 2
+    published = next(
+        item for item in response.data["results"] if item["id"] == created.data["id"]
+    )
+    assert published["preparations"] == [
+        {"name": "Arroz cozido", "quantity": "2.500", "unit": "kg"},
+        {"name": "Feijão", "quantity": "3.000", "unit": "pacotes"},
+    ]
+    assert any(item["preparations"] == [] for item in response.data["results"])
+    assert kitchen.post(MEALS, body, format="json").status_code == 403
+    assert (
+        kitchen.patch(meal_path, {"preparations": []}, format="json").status_code == 403
+    )
+
+    updated = manager.patch(
+        meal_path, {"preparations": preparations[1:]}, format="json"
+    )
+    assert updated.status_code == 200, updated.data
+    assert kitchen.get(meal_path).data["preparations"] == updated.data["preparations"]
+    assert (
+        manager.patch(
+            meal_path, {"preparations": [{"name": "Arroz"}]}, format="json"
+        ).status_code
+        == 400
+    )
+    assert (
+        manager.patch(
+            meal_path,
+            {"preparations": [{"name": "Arroz", "quantity": 0, "unit": "kg"}]},
+            format="json",
+        ).status_code
+        == 400
+    )
+    assert kitchen.get(meal_path).data["preparations"] == updated.data["preparations"]
+    assert (
+        kitchen.get(
+            MEALS, {"start_date": day, "end_date": day - timedelta(days=1)}
+        ).status_code
+        == 400
+    )
+
+
 def test_schedules_generate_stable_service_and_respect_exceptions(site):
     org, school, _, _, director, _, *_rest, at = site
     client = human(director, org)

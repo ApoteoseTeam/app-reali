@@ -12,6 +12,10 @@ export function dateLabel(date: string) {
   return date.split('-').reverse().join('/');
 }
 
+export function dateTimeLabel(timestamp: number) {
+  return new Date(timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone });
+}
+
 export function monthRange(month: string) {
   const [year, index] = month.split('-').map(Number);
   const last = new Date(Date.UTC(year, index, 0)).getUTCDate();

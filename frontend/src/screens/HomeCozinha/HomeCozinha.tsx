@@ -6,6 +6,7 @@ import { styles } from './styles';
 type HomeCozinhaProps = {
     nome?: string;
     dataTurno?: string;
+    isToday?: boolean;
     presentes?: number | null;
     totalPlanejado?: number | null;
     showForecast?: boolean;
@@ -19,6 +20,7 @@ type HomeCozinhaProps = {
 export default function HomeCozinha({
     nome = '—',
     dataTurno = '—',
+    isToday = true,
     presentes = null,
     totalPlanejado = null,
     showForecast = true,
@@ -43,13 +45,13 @@ export default function HomeCozinha({
 
                 <Card style={styles.card}>
                     <View>
-                        <Text style={styles.label}>ALUNOS DE HOJE</Text>
+                        <Text style={styles.label}>{isToday ? 'ALUNOS DE HOJE' : 'ALUNOS DO DIA CONSULTADO'}</Text>
                         <Text style={styles.number}>{presentes?.toLocaleString('pt-BR') ?? '—'}</Text>
                         <Text style={styles.presence}>entradas registradas</Text>
                     </View>
 
                     {showForecast && <Text style={styles.planning}>
-                        Preparar comida para {totalPlanejado?.toLocaleString('pt-BR') ?? '—'} alunos
+                        {isToday ? 'Preparar comida para' : 'Previsão de preparo para'} {totalPlanejado?.toLocaleString('pt-BR') ?? '—'} alunos
                     </Text>}
 
                     <ImagemRefeicao style={styles.photo} />

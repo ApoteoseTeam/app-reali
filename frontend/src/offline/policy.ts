@@ -1,4 +1,4 @@
-export const offlineLease = 24 * 60 * 60 * 1000;
+export const offlineLease = 48 * 60 * 60 * 1000;
 
 export function isOfflineLeaseValid(verifiedAt: number, now = Date.now()) {
   return Number.isFinite(verifiedAt) && verifiedAt <= now && now - verifiedAt < offlineLease;

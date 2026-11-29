@@ -2,7 +2,9 @@
 
 ## Usar a escola sem conexão
 
-Entre uma vez com internet, selecione a escola e confira em **Perfil** quando os dados estiverem preparados para uso offline. A build nativa prepara os dados disponíveis do dia no painel, da semana no cardápio e no histórico, e do mês nos relatórios, de acordo com as permissões da conta. Outros períodos consultados também podem ficar salvos. A cópia é criptografada com SQLCipher e pode ser reaberta sem rede por até 24 horas da última verificação online. Sair da conta limpa a cópia local.
+Em **Perfil → Acesso offline**, confira a data e o horário de validade, a última atualização no aparelho e os períodos salvos de cada tela. Sem conexão, as consultas podem abrir o último período baixado mesmo após a virada do dia, da semana ou do mês. Os seletores de período oferecem as cópias disponíveis no aparelho.
+
+Entre uma vez com internet, selecione a escola e confira em **Perfil** quando os dados estiverem preparados para uso offline. A build nativa prepara os dados disponíveis do dia no painel, da semana no cardápio e no histórico, e do mês nos relatórios, de acordo com as permissões da conta. Outros períodos consultados também podem ficar salvos. A cópia é criptografada com SQLCipher e pode ser reaberta sem rede por até 48 horas da última verificação online. Sair da conta limpa a cópia local.
 
 Para testar, abra o app conectado, confira as telas, ative o modo avião, feche o app e abra novamente. O banner **Modo offline** identifica as consultas locais. Desative o modo avião e confirme que o app revalida o acesso e atualiza os dados. Se o servidor revogar o acesso, a aplicação volta a exigir login. Troca de escola, alterações de perfil e senha e geração de novos PDFs exigem conexão. A sincronização atual atualiza as consultas já oferecidas pelo app. O SQLCipher exige um novo APK ou Development Build.
 
