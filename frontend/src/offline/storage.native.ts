@@ -1,6 +1,7 @@
 import { getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import type { OfflineEntry } from './periods';
 
 const keyName = 'reali.offline.key.v1';
 const keyOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
@@ -36,11 +37,35 @@ export const offlineStore = {
     const row = await (await database()).getFirstAsync<{ payload: string }>('SELECT payload FROM offline WHERE key = ?', key);
     return row ? JSON.parse(row.payload) as T : undefined;
   },
-  async write(key: string, value: unknown) {
+  async entries(prefix: string): Promise<OfflineEntry[]> {
+    return (await database()).getAllAsync<OfflineEntry>(
+      'SELECT substr(key, length(?) + 1) AS key, written FROM offline WHERE substr(key, 1, length(?)) = ? ORDER BY written DESC, key DESC',
+      prefix, prefix, prefix,
+    );
+  },
+  async write(key: string, value: unknown, prefix?: string) {
     const db = await database();
     await db.runAsync('INSERT OR REPLACE INTO offline (key, payload, written) VALUES (?, ?, ?)', key, JSON.stringify(value), Date.now());
-    if (key.startsWith('data:')) {
-      await db.runAsync("DELETE FROM offline WHERE key LIKE 'data:%' AND key NOT IN (SELECT key FROM offline WHERE key LIKE 'data:%' ORDER BY written DESC, key DESC LIMIT 120)");
+    if (prefix) {
+      // Reserve the newest copy of each query in the current school within the same cache limit.
+      await db.runAsync(`
+        WITH school_data AS (
+          SELECT key, written, substr(key, length(?) + 1) AS query
+          FROM offline WHERE substr(key, 1, length(?)) = ?
+        ), ranked AS (
+          SELECT key, row_number() OVER (
+            PARTITION BY CASE WHEN query LIKE 'history/%'
+              THEN substr(query, length('history/YYYY-MM-DD/YYYY-MM-DD/') + 1)
+              ELSE substr(query, 1, instr(query, '/') - 1) END
+            ORDER BY written DESC, key DESC
+          ) AS position FROM school_data
+        )
+        DELETE FROM offline WHERE key LIKE 'data:%' AND key NOT IN (
+          SELECT key FROM offline WHERE key LIKE 'data:%'
+          ORDER BY (key IN (SELECT key FROM ranked WHERE position = 1)) DESC, written DESC, key DESC
+          LIMIT 120
+        )
+      `, prefix, prefix, prefix);
     }
   },
   async remove(key: string) { await (await database()).runAsync('DELETE FROM offline WHERE key = ?', key); },

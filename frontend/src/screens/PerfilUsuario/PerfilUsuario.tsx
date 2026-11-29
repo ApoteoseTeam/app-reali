@@ -7,7 +7,10 @@ import { IconButton } from '../../components/IconButton/IconButton';
 import { Header } from '../../components/header/header';
 import { colors } from '../../theme/colors';
 import { api, useSession } from '../../session/provider';
-import { roleNames } from '../../api/reali';
+import { mealTypes, roleNames } from '../../api/reali';
+import { savedPeriodLabel, type SavedPeriod } from '../../offline/periods';
+import { offlineLease } from '../../offline/policy';
+import { dateTimeLabel } from '../../services/dates';
 import { styles } from './styles';
 import { LogoutModal } from '../../components/LogoutModal/LogoutModal';
 
@@ -42,13 +45,23 @@ const Linha = ({ icone: Icone, texto, onPress }: LinhaProps) => {
   return <View style={styles.line}>{conteudo}</View>;
 };
 
-export default function PerfilUsuario({ onVoltar, onSelecionarContexto, onConfiguracoesIA, statusOffline }: {
+const periodNames: Record<SavedPeriod['kind'], string> = {
+  dashboard: 'Painel', menu: 'Cardápio', menuMetrics: 'Previsão do cardápio',
+  history: 'Histórico', report: 'Relatório mensal', mealMetrics: 'Relatório diário',
+};
+
+export default function PerfilUsuario({
+  onVoltar, onSelecionarContexto, onConfiguracoesIA, statusOffline, offlinePeriods, offlineInventoryError,
+}: {
   onVoltar?: () => void;
   onSelecionarContexto?: () => void;
   onConfiguracoesIA?: () => void;
   statusOffline?: string;
+  offlinePeriods?: SavedPeriod[];
+  offlineInventoryError?: boolean;
 } = {}) {
-  const { me, workspace, signOut, updateProfile, offline } = useSession();
+  const { me, workspace, signOut, updateProfile, offline, verifiedAt } = useSession();
+  const [showSavedPeriods, setShowSavedPeriods] = useState(false);
   const [editor, setEditor] = useState<'profile' | 'password' | null>(null);
   const [name, setName] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -185,7 +198,6 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto, onConfig
             <Linha icone={Building2} texto="Trocar organização ou escola" onPress={onSelecionarContexto} />
           )}
             {onConfiguracoesIA && <Linha icone={Settings} texto="Inteligência Artificial" onPress={onConfiguracoesIA} />}
-            {statusOffline && <Linha icone={Database} texto={statusOffline} />}
           <Linha
             icone={Settings}
             texto="Editar perfil"
@@ -197,6 +209,40 @@ export default function PerfilUsuario({ onVoltar, onSelecionarContexto, onConfig
             onPress={() => openEditor('password')}
           />
         </View>
+
+        {statusOffline && (
+          <View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.cardTitle}>Acesso offline</Text>
+            <Text style={styles.offlineLabel}>Válido até {dateTimeLabel(verifiedAt + offlineLease)}</Text>
+            <Text style={styles.offlineDetail}>{statusOffline}</Text>
+            {offlineInventoryError ? (
+              <Text accessibilityRole="alert" style={styles.offlineDetail}>Não foi possível consultar os dados salvos.</Text>
+            ) : offlinePeriods?.length ? (
+              <>
+                <Text style={styles.offlineDetail}>
+                  Última atualização no aparelho em {dateTimeLabel(offlinePeriods[0].written)}
+                </Text>
+                <TouchableOpacity style={[styles.line, styles.offlineToggle]} accessibilityRole="button"
+                  accessibilityState={{ expanded: showSavedPeriods }}
+                  onPress={() => setShowSavedPeriods(value => !value)}>
+                  <Database size={20} color={colors.primary} accessible={false} />
+                  <Text style={styles.lineText}>{showSavedPeriods ? 'Ocultar períodos salvos' : 'Ver períodos salvos'}</Text>
+                </TouchableOpacity>
+                {showSavedPeriods && offlinePeriods.map(period => (
+                  <View key={period.key} style={styles.offlinePeriod}>
+                    <Text style={styles.offlineLabel}>
+                      {periodNames[period.kind]}{period.kind === 'history' ? ` · ${mealTypes[period.mealType]}` : ''}
+                    </Text>
+                    <Text style={styles.offlineDetail}>{savedPeriodLabel(period)}</Text>
+                    <Text style={styles.offlineDetail}>Salvo em {dateTimeLabel(period.written)}</Text>
+                  </View>
+                ))}
+              </>
+            ) : (
+              <Text style={styles.offlineDetail}>{offlinePeriods ? 'Nenhum período salvo no aparelho.' : 'Consultando períodos salvos…'}</Text>
+            )}
+          </View>
+        )}
 
         {editor && (
           <View style={styles.card}>

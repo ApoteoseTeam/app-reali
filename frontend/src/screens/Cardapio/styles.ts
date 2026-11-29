@@ -25,4 +25,5 @@ export const styles = StyleSheet.create({
         gap: 10,
     },
     success: { color: colors.secondaryDark, fontWeight: '600' },
+    saved: { color: colors.secondaryDark, fontSize: 13 },
 });

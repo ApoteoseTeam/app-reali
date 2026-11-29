@@ -156,6 +156,25 @@ export const styles = StyleSheet.create({
     flexShrink: 1,
   },
 
+  offlineLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  offlineDetail: {
+    fontSize: 13,
+    color: colors.secondaryDark,
+  },
+  offlineToggle: {
+    minHeight: 44,
+  },
+  offlinePeriod: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 10,
+    gap: 4,
+  },
+
   exitButton: {
     backgroundColor: colors.primary,
     borderWidth: 1.5,

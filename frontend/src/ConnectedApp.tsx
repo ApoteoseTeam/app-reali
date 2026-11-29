@@ -7,10 +7,13 @@ import { mealTypes } from './api/reali';
 import { AISettingsProvider } from './ai/AISettings';
 import { modelStorage } from './ai/modelStorage';
 import { prepareOfflineData } from './offline/sync';
+import { savedPeriods, selectSavedPeriod, type SavedPeriod } from './offline/periods';
+import { offlineLease } from './offline/policy';
+import { offlineStore } from './offline/storage';
 import { colors } from './theme/colors';
 import { SafeModal } from './components/SafeModal/SafeModal';
 import { useRemote } from './hooks/useRemote';
-import { dateLabel, localDate } from './services/dates';
+import { dateLabel, dateTimeLabel, localDate } from './services/dates';
 import TelaInicial from './screens/TelaInicial/TelaInicial';
 import Cardapio from './screens/Cardapio/Cardapio';
 import Login from './screens/loginCadastro/loginCadastro';
@@ -25,12 +28,14 @@ import SelecionarContexto from './screens/SelecionarContexto/SelecionarContexto'
 import { BottomTabs } from './components/BottomTabs/BottomTabs';
 
 type Screen = 'home' | 'perfil' | 'cardapio' | 'relatorio' | 'historico' | 'assistente' | 'configuracoesIA';
+type Inventory = { prefix: string; offline: boolean; periods: SavedPeriod[]; error?: boolean };
 
 function SignedIn() {
   const [requestedScreen, setScreen] = useState<Screen>('home');
   const [showContext, setShowContext] = useState(false);
   const [settingsBack, setSettingsBack] = useState<Screen>('perfil');
   const [prepared, setPrepared] = useState<{ verifiedAt: number; complete: boolean }>();
+  const [inventory, setInventory] = useState<Inventory>();
   const { me, workspace, selecting, offline, verifiedAt, can } = useSession();
 
   // Permissões
@@ -105,12 +110,30 @@ function SignedIn() {
   const kitchenLayout = can('prepare') && !can('manage_meals');
   const scope = workspace?.scope;
   const school = workspace?.school;
+  const prefix = workspace?.storagePrefix;
+  const readInventory = Boolean(prefix && (offline || screen === 'perfil'));
+  const currentInventory = inventory?.prefix === prefix && inventory?.offline === offline ? inventory : undefined;
+  const periods = currentInventory?.periods;
+
+  useEffect(() => {
+    if (!readInventory || !prefix) return;
+    let active = true;
+    void offlineStore.entries(prefix).then(rows => {
+      if (active) setInventory({ prefix, offline, periods: savedPeriods(rows) });
+    }).catch(() => {
+      if (active) setInventory({ prefix, offline, periods: [], error: true });
+    });
+    return () => { active = false; };
+  }, [readInventory, prefix, offline, prepared, verifiedAt]);
 
   const today = localDate();
-  const query = { school: school?.id, date: today };
+  const savedDashboard = offline && selectSavedPeriod(periods?.filter(period => period.kind === 'dashboard') ?? [],
+    period => period.start === today);
+  const dashboardDate = savedDashboard ? savedDashboard.start : today;
+  const query = { school: school?.id, date: dashboardDate };
 
-  const dashboard = useRemote('dashboard/' + today, signal => api.dashboard(scope!, query, signal),
-    Boolean(scope && school && showIndicators && screen === 'home'), 60000);
+  const dashboard = useRemote('dashboard/' + dashboardDate, signal => api.dashboard(scope!, query, signal),
+    Boolean(scope && school && showIndicators && screen === 'home' && (!offline || periods)), 60000);
 
   const error = dashboard.error?.message;
   const workspaceRef = useRef(workspace);
@@ -148,7 +171,8 @@ function SignedIn() {
       : prepared.complete ? 'Dados do período atual preparados para uso offline' : 'Alguns dados ainda estão indisponíveis offline';
     return withTabs(<>
       <PerfilUsuario onVoltar={home} onSelecionarContexto={offline ? undefined : () => setShowContext(true)}
-        onConfiguracoesIA={() => openSettings('perfil')} statusOffline={preparation} />
+        onConfiguracoesIA={() => openSettings('perfil')} statusOffline={preparation}
+        offlinePeriods={periods} offlineInventoryError={currentInventory?.error} />
       {!offline && showContext && <SafeModal visible animationType="slide" onRequestClose={closeContext}>
         <SelecionarContexto onCancel={closeContext} onComplete={() => setShowContext(false)} />
       </SafeModal>}
@@ -156,26 +180,32 @@ function SignedIn() {
   }
 
   if (screen === 'cardapio') {
-    return withTabs(<Cardapio />);
+    return withTabs(<Cardapio offlinePeriods={periods} />);
   }
 
   if (screen === 'historico') {
-    return withTabs(<Historico />);
+    return withTabs(<Historico offlinePeriods={periods} />);
   }
 
   if (screen === 'relatorio') {
-    return withTabs(<Relatorio />);
+    return withTabs(<Relatorio offlinePeriods={periods} />);
   }
 
   const data = dashboard.data;
   const meal = data?.meal_services[0];
   const name = me?.user.full_name || me?.user.email || '—';
+  const offlineDashboardNotice = offline && showIndicators ? (
+    !periods || dashboard.loading ? 'Carregando dados salvos…'
+      : dashboard.error?.message ?? (savedDashboard && data ? `Dados salvos em ${dateTimeLabel(savedDashboard.written)}` : undefined)
+  ) : undefined;
 
   if (kitchenLayout && showIndicators) {
-    return withTabs(
+    return withTabs(<>
+      {offlineDashboardNotice && <Text style={offlineStyles.banner}>{offlineDashboardNotice}</Text>}
       <HomeCozinha
         nome={name}
-        dataTurno={dateLabel(data?.reference_date ?? today)}
+        dataTurno={dateLabel(data?.reference_date ?? dashboardDate)}
+        isToday={(data?.reference_date ?? dashboardDate) === today}
         presentes={data?.total_student_entries}
         totalPlanejado={data?.total_forecast_plates}
         showForecast={showForecast}
@@ -184,8 +214,8 @@ function SignedIn() {
         onHistoricoPress={history}
         onRelatoriosPress={report}
         onAssistentePress={assistant}
-      />,
-    );
+      />
+    </>);
   }
 
   return withTabs(
@@ -200,7 +230,7 @@ function SignedIn() {
       resumo={{
         nome: name,
         escola: school?.name ?? '—',
-        data: dateLabel(data?.reference_date ?? today),
+        data: dateLabel(data?.reference_date ?? dashboardDate),
         alunos: data?.total_student_entries ?? null,
         refeicoesServidas:
           data?.total_served_plates ?? null,
@@ -218,20 +248,18 @@ function SignedIn() {
           meal?.total_served_plates == null
             ? 'Sem contagem'
             : `${meal.total_served_plates} pratos servidos`,
-        aviso: offline && dashboard.error
-          ? dashboard.error.message
-          : data?.calculated_at
+        aviso: offlineDashboardNotice ?? (data?.calculated_at
           ? `Atualizado em ${new Date(
             data.calculated_at,
           ).toLocaleString('pt-BR')}`
-          : 'Sem atualização registrada.',
+          : 'Sem atualização registrada.'),
       }}
     />,
   );
 }
 
 function SessionScreen() {
-  const { status, me, workspace, error, offline } = useSession();
+  const { status, me, workspace, error, offline, verifiedAt } = useSession();
   const hasSchool = Boolean(workspace?.school);
 
   useEffect(() => {
@@ -241,7 +269,9 @@ function SessionScreen() {
   if (status === 'AUTHENTICATED') {
     if (!workspace?.school) return <SelecionarContexto key={me?.user.id} />;
     return <View style={offlineStyles.screen}>
-      {offline && <Text accessibilityLiveRegion="polite" style={offlineStyles.banner}>Modo offline · Dados salvos no aparelho</Text>}
+      {offline && <Text accessibilityLiveRegion="polite" style={offlineStyles.banner}>
+        Modo offline · Acesso válido até {dateTimeLabel(verifiedAt + offlineLease)}
+      </Text>}
       <SignedIn key={workspace.key} />
     </View>;
   }

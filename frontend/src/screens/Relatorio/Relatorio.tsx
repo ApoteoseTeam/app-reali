@@ -18,11 +18,12 @@ import { PdfStatusModal, type EstadoPdf } from '../../components/PdfStatusModal/
 import { mealTypes } from '../../api/reali';
 import { api, useSession } from '../../session/provider';
 import { useRemote } from '../../hooks/useRemote';
-import { dateLabel, localDate, monthRange } from '../../services/dates';
+import { monthLabel, selectSavedPeriod, type SavedPeriod } from '../../offline/periods';
+import { dateLabel, dateTimeLabel, localDate, monthRange } from '../../services/dates';
 import { prepararArquivoPdf, type CanalRelatorio } from '../../services/reportPdf';
 import { styles } from './styles';
 
-export default function Relatorio() {
+export default function Relatorio({ offlinePeriods }: { offlinePeriods?: SavedPeriod[] }) {
 
     const [modo, setModo] = useState('Mensal');
     const { workspace, can, offline } = useSession();
@@ -34,19 +35,25 @@ export default function Relatorio() {
     const school = workspace?.school;
     const scope = workspace?.scope;
     const today = localDate();
-    const months = Array.from({ length: 12 }, (_, offset) => {
+    const onlineMonths = Array.from({ length: 12 }, (_, offset) => {
         const date = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - offset, 1, 12));
         const key = date.toISOString().slice(0, 7);
-        return { key, label: date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) };
+        return { key, label: monthLabel(key) };
     });
 
-    const month = months.find(item => item.label === selectedMonth) ?? months[0];
+    const savedMonths = offline ? offlinePeriods?.filter(period => 'month' in period)
+        .filter(period => period.kind === (mensal ? 'report' : 'mealMetrics')) ?? [] : [];
+    const savedMonth = selectSavedPeriod(savedMonths, period => period.month === selectedMonth);
+    const months = offline ? savedMonths.map(period => ({ key: period.month, label: monthLabel(period.month) })) : onlineMonths;
+    const monthKey = savedMonth?.month ?? selectedMonth;
+    const month = months.find(item => item.key === monthKey) ?? onlineMonths[0];
     const range = monthRange(month.key);
     const query = { school: school?.id, ...range, end_date: range.end_date > today ? today : range.end_date };
-    const report = useRemote('report/' + month.key, signal => api.summary(scope!, query, signal), Boolean(scope && school && canReport && mensal));
+    const canLoad = Boolean(scope && school && canReport && (!offline || savedMonth));
+    const report = useRemote('report/' + month.key, signal => api.summary(scope!, query, signal), canLoad && mensal);
     const meals = useRemote('meal-metrics/' + month.key, signal =>
         api.all(() => api.mealMetrics(scope!, query, signal), { scope, signal }),
-        Boolean(scope && school && canReport && !mensal));
+        canLoad && !mensal);
 
     const mealOptions = (meals.data ?? []).map(item => ({
         item, label: dateLabel(item.reference_date) + ' · ' + mealTypes[item.meal_type],
@@ -175,16 +182,28 @@ export default function Relatorio() {
                     aoSelecionar={setModo}
                 />}
 
-                {mensal ? (
-                    <>
-                        <Select
-                            variant='relatorio'
-                            label={mensal ? 'Mês do relatório' : 'Dia do relatório'}
-                            options={months.map(item => item.label)}
-                            value={month.label}
-                            onChange={setMes}
-                        />
+                {!!months.length && (
+                    <Select
+                        variant="relatorio"
+                        label="Mês do relatório"
+                        options={months.map(item => item.label)}
+                        value={month.label}
+                        onChange={label => {
+                            setMes(months.find(item => item.label === label)?.key ?? '');
+                            setDiaRefeicao('');
+                        }}
+                    />
+                )}
 
+                {savedMonth && (mensal ? report.data : meals.data) && (
+                    <Text style={styles.info}>Salvo em {dateTimeLabel(savedMonth.written)}</Text>
+                )}
+
+                {offline && !savedMonth ? (
+                    <Text style={styles.info}>
+                        {offlinePeriods ? 'Nenhum período salvo para este tipo de relatório.' : 'Consultando períodos salvos…'}
+                    </Text>
+                ) : mensal ? (
                         <Card style={styles.report}>
                             <Logo style={styles.brand} />
 
@@ -236,7 +255,6 @@ export default function Relatorio() {
                                 {report.error?.message ?? (report.loading ? 'Carregando dados' : metrics?.calculated_at ? `Atualizado em ${new Date(metrics.calculated_at).toLocaleString('pt-BR')}` : 'Sem dados disponíveis')}
                             </Text>
                         </Card>
-                    </>
                 ) : (
                     <View style={styles.daily}>
                         <Text style={styles.dailyLabel}>Data e refeição</Text>

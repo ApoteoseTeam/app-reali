@@ -8,12 +8,13 @@ import { MenuDayCard } from '../../components/MenuDayCard/MenuDayCard';
 import { PeriodSelector } from '../../components/PeriodSelector/PeriodSelector';
 import { Header } from '../../components/header/header';
 import { useRemote } from '../../hooks/useRemote';
-import { addDays, dateLabel, localDate, weekDays } from '../../services/dates';
+import { adjacentSavedPeriods, selectSavedPeriod, type SavedPeriod } from '../../offline/periods';
+import { addDays, dateLabel, dateTimeLabel, localDate, weekDays } from '../../services/dates';
 import { api, useSession } from '../../session/provider';
 import AdicionarCardapio from '../AdicionarCardapio/AdicionarCardapio';
 import { styles } from './styles';
 
-export default function Cardapio() {
+export default function Cardapio({ offlinePeriods }: { offlinePeriods?: SavedPeriod[] }) {
     const { workspace, can, offline } = useSession();
     const [weekDate, setWeekDate] = useState<string>();
     const [editor, setEditor] = useState<{ meal?: MealService }>();
@@ -23,21 +24,28 @@ export default function Cardapio() {
     const canManage = can('manage_meals');
     const canEdit = canManage && !offline;
     const today = localDate();
-    const days = weekDays(weekDate ?? today);
+    const requestedWeek = weekDays(weekDate ?? today)[0];
+    const savedWeeks = offline ? offlinePeriods?.filter(period => period.kind === 'menu') ?? [] : [];
+    const savedWeek = selectSavedPeriod(savedWeeks, period => Boolean(weekDate) && period.start === requestedWeek);
+    const adjacent = adjacentSavedPeriods(savedWeeks, savedWeek);
+    const days = weekDays(savedWeek?.start ?? requestedWeek);
     const start = days[0];
     const end = days[6];
     const metricsEnd = end > today ? today : end;
+    const savedMetrics = offline ? offlinePeriods?.find(period => period.kind === 'menuMetrics' && period.start === start) : undefined;
 
     const menu = useRemote(weeklyMealsKey(start), signal => api.mealServices(scope!, {
         school: school!.id, start_date: start, end_date: end,
-    }, signal), Boolean(scope && school && !editor), 60000);
-    const metrics = useRemote(`menu/${start}/${metricsEnd}`, signal => api.all(
+    }, signal), Boolean(scope && school && !editor && (!offline || offlinePeriods)), 60000);
+    const metrics = useRemote(savedMetrics?.key ?? `menu/${start}/${metricsEnd}`, signal => api.all(
         () => api.mealMetrics(scope!, { school: school!.id, start_date: start, end_date: metricsEnd }, signal),
-        { scope, signal }), Boolean(scope && school && can('forecast') && start <= metricsEnd));
+        { scope, signal }), Boolean(scope && school && can('forecast') && (offline ? savedMetrics : start <= metricsEnd)));
 
     function changeWeek(offset: number) {
+        const next = offline ? (offset < 0 ? adjacent.previous : adjacent.next)?.start : addDays(start, offset);
+        if (!next) return;
         setSaved(false);
-        setWeekDate(addDays(start, offset));
+        setWeekDate(next);
     }
 
     async function save(draft: Omit<MealServiceInput, 'school'>) {
@@ -50,7 +58,7 @@ export default function Cardapio() {
         setSaved(true);
     }
 
-    const forecasts = new Map(metrics.data?.map(meal => [meal.id, meal.total_forecast_plates]));
+    const forecasts = new Map((!offline || savedMetrics ? metrics.data : undefined)?.map(meal => [meal.id, meal.total_forecast_plates]));
     const meals = [...(menu.data ?? [])].filter(meal => meal.status !== 'CANCELLED')
         .sort((first, second) => first.scheduled_time.localeCompare(second.scheduled_time));
 
@@ -62,11 +70,15 @@ export default function Cardapio() {
                     periodo={`${dateLabel(start)} a ${dateLabel(end)}`}
                     labelAnterior="Semana anterior" labelProximo="Próxima semana"
                     onAnterior={() => changeWeek(-7)} onProximo={() => changeWeek(7)}
+                    disablePrevious={offline && !adjacent.previous} disableNext={offline && !adjacent.next}
                 />
+                {savedWeek && menu.data && <Text style={styles.saved}>Salvo em {dateTimeLabel(savedWeek.written)}</Text>}
                 {canEdit && <Button label="Adicionar cardápio" onPress={() => { setSaved(false); setEditor({}); }} />}
                 {canManage && offline && <Banner mensagem="Conecte-se para adicionar ou editar cardápios." />}
                 {saved && <Text style={styles.success} accessibilityLiveRegion="polite">Cardápio salvo.</Text>}
-                {menu.loading && !menu.data && <ActivityIndicator accessibilityLabel="Carregando cardápio" />}
+                {((offline && !offlinePeriods) || (menu.loading && !menu.data)) && (
+                    <ActivityIndicator accessibilityLabel="Carregando cardápio" />
+                )}
                 {menu.error && (
                     <>
                         <Banner tipo={offline ? 'info' : 'erro'} mensagem={menu.error.message} />
