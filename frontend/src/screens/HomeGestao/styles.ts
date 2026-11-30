@@ -4,37 +4,35 @@ import { colors } from '../../theme/colors';
 export const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#FFFFFF'
+    backgroundColor: colors.white,
   },
 
   header: {
-    minHeight: 64,
-    paddingHorizontal: 20,
+    minHeight: 80,
+    paddingHorizontal: 18,
+    paddingTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.azulGestao,
+    backgroundColor: colors.primary,
   },
 
   logo: {
-    width: 53,
-    height: 53,
+    width: 40,
+    height: 40,
   },
 
   profile: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#FFFFFF',
+    backgroundColor: '#34516F',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  scroll: {
-    flex: 1
-  },
+  scroll: { flex: 1 },
 
   profilePhoto: {
     width: '100%',
@@ -45,10 +43,9 @@ export const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 36,
-    paddingBottom: 24,
+    paddingHorizontal: 18,
+    paddingTop: 48,
+    paddingBottom: 12,
     gap: 14,
   },
 
@@ -57,7 +54,7 @@ export const styles = StyleSheet.create({
   },
 
   title: {
-    color: colors.azulGestao,
+    color: colors.primary,
     fontSize: 24,
     fontWeight: '700'
   },
@@ -68,39 +65,43 @@ export const styles = StyleSheet.create({
   },
 
   indicator: {
-    gap: 6
+    gap: 4,
   },
 
   date: {
     color: colors.secondary,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700'
   },
 
+  servedIndicator: {
+    minHeight: 124,
+  },
+
   snack: {
-    padding: 14,
+    padding: 12,
     gap: 3,
     borderWidth: 1,
-    borderColor: colors.surface,
+    borderColor: '#DCE9D5',
     borderRadius: 12,
-    backgroundColor: colors.background,
+    backgroundColor: '#F6FAF2',
   },
 
   titleSnack: {
-    color: colors.azulGestao,
+    color: colors.primary,
     fontSize: 15,
     fontWeight: '700'
   },
 
   textSnack: {
-    color: colors.text,
+    color: '#4D6257',
     fontSize: 13
   },
 
   alert: {
-    padding: 14,
+    padding: 12,
     borderRadius: 12,
-    backgroundColor: '#FFF3D5'
+    backgroundColor: '#FFF4D6',
   },
 
   textAlert: {
@@ -113,24 +114,29 @@ export const styles = StyleSheet.create({
     fontWeight: '700'
   },
 
-  assistent: {
-    marginTop: 'auto',
-    paddingTop: 20,
+  assistant: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 24,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 8,
+    gap: 10,
   },
 
   balloon: {
     flexShrink: 1,
-    maxWidth: 218,
+    maxWidth: 210,
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#E0F0CF',
-    color: colors.azulGestao,
+    backgroundColor: '#E3F2D1',
+    color: colors.primary,
     fontSize: 13,
+    lineHeight: 16,
     fontWeight: '700',
   },
 
@@ -138,22 +144,8 @@ export const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.azulGestao,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  tab: {
-    flex: 1,
-    minHeight: 52,
-    paddingVertical: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-
-  textTab: {
-    fontSize: 11,
-    fontWeight: '600'
   },
 });

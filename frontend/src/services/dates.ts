@@ -12,6 +12,12 @@ export function dateLabel(date: string) {
   return date.split('-').reverse().join('/');
 }
 
+const longDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' });
+
+export function longDateLabel(date: string) {
+  return longDate.format(new Date(`${date}T00:00:00Z`));
+}
+
 export function dateTimeLabel(timestamp: number) {
   return new Date(timestamp).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone });
 }

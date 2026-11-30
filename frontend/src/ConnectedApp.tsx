@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { initialWindowMetrics, SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { api, SessionProvider, useSession } from './session/provider';
@@ -14,7 +14,7 @@ import { colors } from './theme/colors';
 import { SafeModal } from './components/SafeModal/SafeModal';
 import { useRemote } from './hooks/useRemote';
 import { useMealOperations } from './hooks/useMealOperations';
-import { dateLabel, dateTimeLabel, localDate } from './services/dates';
+import { dateLabel, dateTimeLabel, localDate, longDateLabel } from './services/dates';
 import TelaInicial from './screens/TelaInicial/TelaInicial';
 import Cardapio from './screens/Cardapio/Cardapio';
 import Login from './screens/loginCadastro/loginCadastro';
@@ -30,6 +30,10 @@ import { BottomTabs } from './components/BottomTabs/BottomTabs';
 
 type Screen = 'home' | 'perfil' | 'cardapio' | 'relatorio' | 'historico' | 'assistente' | 'configuracoesIA';
 type Inventory = { prefix: string; offline: boolean; periods: SavedPeriod[]; error?: boolean };
+
+const phoneWidth = 390;
+const phoneHeight = 844;
+const phoneMargin = 24;
 
 function SignedIn() {
   const [requestedScreen, setScreen] = useState<Screen>('home');
@@ -86,6 +90,7 @@ function SignedIn() {
   // Rodapé compartilhado
   const withTabs = (
     content: ReactNode,
+    showProfileTab = true,
   ) => (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
@@ -96,7 +101,7 @@ function SignedIn() {
         activeTab={activeTab}
         showRelatorios={canOpenReports}
         showHistorico={canOpenHistory}
-        showPerfil
+        showPerfil={showProfileTab}
         showCardapios={canOpenMenu}
         onHomePress={home}
         onRelatoriosPress={report}
@@ -226,13 +231,10 @@ function SignedIn() {
       profilePhoto={me?.user.profile_photo}
       onPerfilPress={profile}
       showIndicators={showIndicators}
-      onCardapioPress={cardapio}
-      onRelatoriosPress={report}
-      onHistoricoPress={history}
       resumo={{
         nome: name,
         escola: school?.name ?? '—',
-        data: dateLabel(data?.reference_date ?? dashboardDate),
+        data: longDateLabel(data?.reference_date ?? dashboardDate),
         alunos: data?.total_student_entries ?? null,
         refeicoesServidas:
           data?.total_served_plates ?? null,
@@ -257,6 +259,7 @@ function SignedIn() {
           : 'Sem atualização registrada.'),
       }}
     />,
+    false,
   );
 }
 
@@ -295,16 +298,34 @@ function SignedOut({ sessionExpired }: { sessionExpired: boolean }) {
 }
 
 export default function App() {
+  const { width } = useWindowDimensions();
+  const isWeb = Platform.OS === 'web';
+  const showPhoneFrame = isWeb && width >= phoneWidth + 2 * phoneMargin;
+
   return <SafeAreaProvider initialMetrics={initialWindowMetrics}>
     <StatusBar style="dark" />
-    <SafeAreaView style={appStyles.safeArea}>
-      <AISettingsProvider><SessionProvider><SessionScreen /></SessionProvider></AISettingsProvider>
-    </SafeAreaView>
+    <View style={[appStyles.root, showPhoneFrame && appStyles.webCanvas]}>
+      <SafeAreaView style={[appStyles.safeArea, isWeb && appStyles.webViewport, showPhoneFrame && appStyles.webPhone]}>
+        <AISettingsProvider><SessionProvider><SessionScreen /></SessionProvider></AISettingsProvider>
+      </SafeAreaView>
+    </View>
   </SafeAreaProvider>;
 }
 
 const appStyles = StyleSheet.create({
+  root: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.white },
+  webViewport: { overflow: 'hidden' },
+  webCanvas: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: phoneMargin,
+    backgroundColor: '#3F48CC',
+  },
+  webPhone: {
+    width: phoneWidth,
+    maxHeight: phoneHeight,
+  },
 });
 
 const offlineStyles = StyleSheet.create({
