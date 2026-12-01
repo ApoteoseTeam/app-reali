@@ -31,8 +31,9 @@ import { BottomTabs } from './components/BottomTabs/BottomTabs';
 type Screen = 'home' | 'perfil' | 'cardapio' | 'relatorio' | 'historico' | 'assistente' | 'configuracoesIA';
 type Inventory = { prefix: string; offline: boolean; periods: SavedPeriod[]; error?: boolean };
 
-const phoneWidth = 390;
-const phoneHeight = 844;
+const phoneBezel = 8;
+const phoneFrameWidth = 390 + 2 * phoneBezel;
+const phoneFrameHeight = 844 + 2 * phoneBezel;
 const phoneMargin = 24;
 
 function SignedIn() {
@@ -300,7 +301,7 @@ function SignedOut({ sessionExpired }: { sessionExpired: boolean }) {
 export default function App() {
   const { width } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
-  const showPhoneFrame = isWeb && width >= phoneWidth + 2 * phoneMargin;
+  const showPhoneFrame = isWeb && width >= phoneFrameWidth + 2 * phoneMargin;
 
   return <SafeAreaProvider initialMetrics={initialWindowMetrics}>
     <StatusBar style="dark" />
@@ -320,11 +321,14 @@ const appStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: phoneMargin,
-    backgroundColor: '#3F48CC',
+    backgroundColor: colors.white,
   },
   webPhone: {
-    width: phoneWidth,
-    maxHeight: phoneHeight,
+    width: phoneFrameWidth,
+    maxHeight: phoneFrameHeight,
+    borderWidth: phoneBezel,
+    borderColor: '#1A222C',
+    borderRadius: 36,
   },
 });
 
