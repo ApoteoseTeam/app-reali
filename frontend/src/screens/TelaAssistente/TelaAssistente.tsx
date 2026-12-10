@@ -7,7 +7,7 @@ import { useAISettings } from '../../ai/AISettings';
 import { localModel } from '../../ai/model';
 import { Button } from '../../components/Button/Button';
 import { ChatMessage } from '../../components/ChatMessage/ChatMessage';
-import { Header } from '../../components/header/header';
+import { Header } from '../../components/Header/header';
 import { IconButton } from '../../components/IconButton/IconButton';
 import { Input } from '../../components/Input/Input';
 import { useHybridChat } from '../../hooks/useHybridChat';

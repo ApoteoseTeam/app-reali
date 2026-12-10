@@ -6,11 +6,11 @@ import { mealTypes, type MealPreparation, type MealService, type MealServiceInpu
 import { Banner } from '../../components/Banner/Banner';
 import { Button } from '../../components/Button/Button';
 import { DateField } from '../../components/DateField/DateField';
-import { Header } from '../../components/header/header';
+import { Header } from '../../components/Header/header';
 import { IconButton } from '../../components/IconButton/IconButton';
 import { Input } from '../../components/Input/Input';
 import { SafeModal } from '../../components/SafeModal/SafeModal';
-import { Select } from '../../components/select/Select';
+import { Select } from '../../components/Select/Select';
 import { dateLabel } from '../../services/dates';
 import { styles } from './styles';
 

@@ -8,9 +8,9 @@ import { localModel, type ModelState } from '../../ai/model';
 import { modelStorage } from '../../ai/modelStorage';
 import { chooseProvider, type AIMode } from '../../ai/policy';
 import { Button } from '../../components/Button/Button';
-import { Header } from '../../components/header/header';
+import { Header } from '../../components/Header/header';
 import { IconButton } from '../../components/IconButton/IconButton';
-import { ProgressBar } from '../../components/progressbar/Progressbar';
+import { ProgressBar } from '../../components/Progressbar/Progressbar';
 import { SegmentedControl } from '../../components/SegmentedControl/SegmentedControl';
 import { colors } from '../../theme/colors';
 

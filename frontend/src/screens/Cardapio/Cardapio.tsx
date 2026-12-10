@@ -6,7 +6,7 @@ import { Banner } from '../../components/Banner/Banner';
 import { Button } from '../../components/Button/Button';
 import { MenuDayCard } from '../../components/MenuDayCard/MenuDayCard';
 import { PeriodSelector } from '../../components/PeriodSelector/PeriodSelector';
-import { Header } from '../../components/header/header';
+import { Header } from '../../components/Header/header';
 import { useRemote } from '../../hooks/useRemote';
 import type { useMealOperations } from '../../hooks/useMealOperations';
 import { actionKey, mealActions, mealOperationState } from '../../offline/mealQueue';
